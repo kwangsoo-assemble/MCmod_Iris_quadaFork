@@ -32,6 +32,24 @@ public final class RadOit {
 	private RadOit() {
 	}
 
+	// ── 판 사이 고리 — 반투명 묶음 판 패스를 닫은 직후 · 판 사이 버퍼 넘기기 앞(ShaderFX 스텐실 포털 · 1.12.4.7) ──
+	// 받는 쪽은 그 자리에서 자기 패스를 열어 지금 판(pass)으로 그린다 · 팩이 radOitPass 를 안 쓰면 판 0 으로 한 번
+	private static final java.util.List<java.util.function.IntConsumer> WORLD_PASS_HOOKS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	public static void addWorldPassHook(java.util.function.IntConsumer hook) {
+		WORLD_PASS_HOOKS.add(hook);
+	}
+
+	private static void afterWorldPass() {
+		for (var hook : WORLD_PASS_HOOKS) {
+			try {
+				hook.accept(pass);
+			} catch (RuntimeException e) {
+				Iris.logger.warn("[RAD-OIT] 판 사이 고리가 깨졌다 (판 {})", pass, e);
+			}
+		}
+	}
+
 	// ── 판 건너뛰기 · 재는 칸 — 팩 shaders.properties rad.oitSkip · rad.oitTiming(없으면 둘 다 끔) ──
 	private static boolean skip = false;
 	private static boolean timing = false;
@@ -288,6 +306,7 @@ public final class RadOit {
 	public static void worldPasses(Consumer<RenderPass> draw, Supplier<RenderPass> open, Runnable afterSolid, IntsConsumer copy) {
 		if (!active()) {
 			run(draw, open);
+			afterWorldPass();
 			return;
 		}
 
@@ -298,24 +317,29 @@ public final class RadOit {
 			}
 			pass = 1;
 			run(draw, open);
+			afterWorldPass();
 			afterSolid.run();
 			if (timing) Timing.mark(1);
 			pass = 6;
 			run(draw, open);
+			afterWorldPass();
 			copy.accept(RANGE);
 			if (timing) Timing.mark(2);
 			pass = 7;
 			run(draw, open);
+			afterWorldPass();
 			copy.accept(BINS);
 			if (timing) Timing.mark(3);
 			pass = 2;
 			run(draw, open);
+			afterWorldPass();
 			if (timing) Timing.mark(4);
 			if (third != null) {
 				var last = third;
 				third = null;
 				pass = 3;
 				run(last, open);
+				afterWorldPass();
 			}
 			if (timing) Timing.mark(5);
 		} finally {
