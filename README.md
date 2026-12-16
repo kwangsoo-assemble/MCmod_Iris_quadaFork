@@ -50,7 +50,7 @@ Adds the blend name `RAD_MAX` — equation MAX · factors ONE ONE (used by the d
 
 - Uniform `uniform int radOitPass;` — the current pass number (table above · 0 = single pass)
 - Routing function names (pack `radOitWrite.glsl`) — `RadOitSplit` · `RadOitHand` (OIT for alpha blend only) · `RadOitSplitVfx` (alpha · premultiplied · additive) · `RadOitSplitWater` · `RadOitCloud` (regardless of blend) · `radOitPass > 1) discard` (pass 1 only)
-- Pack using this fork: the team shader pack `BSL_v10.1.8_quadaFork` (private)
+- Pack using this fork: the team shader pack `BSL_quadaFork` (private · built on BSL 10.1.9)
 
 ## Build
 
@@ -112,7 +112,7 @@ Output `build/libs/iris-fabric-1.12.4.5+mc26.4.jar`. The fork version is `quada_
 
 - 유니폼 `uniform int radOitPass;` — 지금 판 번호(위 표 · 0 = 한 판)
 - 조각을 고르는 함수 이름(팩 `radOitWrite.glsl`) — `RadOitSplit` · `RadOitHand`(알파 블렌드만 OIT) · `RadOitSplitVfx`(알파 · 미리곱 · 가산) · `RadOitSplitWater` · `RadOitCloud`(블렌드와 상관없이) · `radOitPass > 1) discard`(1판만)
-- 이 포크를 쓰는 팩: 팀 셰이더팩 `BSL_v10.1.8_quadaFork`(비공개)
+- 이 포크를 쓰는 팩: 팀 셰이더팩 `BSL_quadaFork`(비공개 · BSL 10.1.9 위)
 
 ## 빌드
 
