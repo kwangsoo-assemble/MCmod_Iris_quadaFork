@@ -9,7 +9,7 @@
 
 | Item | Value |
 |---|---|
-| Version | `1.12.4.5+mc26.4` (upstream `1.12.4` + fork build 5) |
+| Version | `1.12.4.7+mc26.4` (upstream `1.12.4` + fork build 7) |
 | Target | Minecraft 26.4 · Fabric · client only (NeoForge is not built) |
 | Swapping in | Remove the upstream `iris-fabric-*.jar` and add this jar (same mod id `iris` · settings kept) |
 | Shader packs | Packs that do not use "What a pack uses" below run exactly as on upstream |
@@ -46,11 +46,30 @@ Two keys in the pack's `shaders.properties` (both off when absent).
 
 Adds the blend name `RAD_MAX` — equation MAX · factors ONE ONE (used by the depth range pass).
 
+### ④ Stencil follow-through (`1.12.4.6`)
+
+Upstream drops the vanilla pipeline's stencil test when it swaps in a pack program. The fork keeps it.
+
+- Only when all three hold — Vulkan backend · not the shadow pass · the drawing pass's depth attachment has a stencil aspect (`S8` · `D16S8` · `D24S8` · `D32S8`)
+- Then the vanilla pipeline's `DepthStencilState.stencilTest()` (front · back compare, ops, masks, reference) is carried into the pack pipeline as is
+- The render pass loads and stores stencil the same way as depth (upstream discards it)
+- Markers: `net.irisshaders.iris.RadStencil.supported()` (is this feature present) · `hasStencil(vkFormat)`
+
+### ⑤ Between-pass hook (`1.12.4.7`)
+
+Lets another mod draw its own work inside each translucent pass.
+
+- `net.irisshaders.iris.RadOit.addWorldPassHook(IntConsumer)` — called with the pass number right after each translucent pass (1 · 6 · 7 · 2 · 3) closes, before the buffers are handed over between passes
+- If the pack does not use `radOitPass`, it is called once with pass 0
+- An exception thrown by a hook is logged as one warning line (`[RAD-OIT] 판 사이 고리가 깨졌다`) and drawing goes on
+- With nothing registered, behavior is the same as the previous build
+
 ## What a pack uses
 
 - Uniform `uniform int radOitPass;` — the current pass number (table above · 0 = single pass)
 - Routing function names (pack `radOitWrite.glsl`) — `RadOitSplit` · `RadOitHand` (OIT for alpha blend only) · `RadOitSplitVfx` (alpha · premultiplied · additive) · `RadOitSplitWater` · `RadOitCloud` (regardless of blend) · `radOitPass > 1) discard` (pass 1 only)
 - Pack using this fork: the team shader pack `BSL_quadaFork` (private · built on BSL 10.1.9)
+- Mod using ④ · ⑤: the team mod ShaderFX `0.27.1+26.4` (private) — stencil portals with shaders on (found by reflection; without them it draws the no-stencil look)
 
 ## Build
 
@@ -58,7 +77,7 @@ Adds the blend name `RAD_MAX` — equation MAX · factors ONE ONE (used by the d
 JAVA_HOME=<JDK 25> ./gradlew build
 ```
 
-Output `build/libs/iris-fabric-1.12.4.5+mc26.4.jar`. The fork version is `quada_fork_version` in `gradle.properties`.
+Output `build/libs/iris-fabric-1.12.4.7+mc26.4.jar`. The fork version is `quada_fork_version` in `gradle.properties`.
 
 # 한국어
 
@@ -71,7 +90,7 @@ Output `build/libs/iris-fabric-1.12.4.5+mc26.4.jar`. The fork version is `quada_
 
 | 항목 | 값 |
 |---|---|
-| 버전 | `1.12.4.5+mc26.4`(원작 `1.12.4` + 포크 판 5) |
+| 버전 | `1.12.4.7+mc26.4`(원작 `1.12.4` + 포크 판 7) |
 | 타깃 | Minecraft 26.4 · Fabric · 클라이언트 전용(NeoForge 는 빌드하지 않는다) |
 | 바꿔 끼우기 | 원작 `iris-fabric-*.jar` 를 빼고 이 jar 를 넣는다(모드 id `iris` 같음 · 설정 그대로) |
 | 셰이더팩 | 아래 «팩이 쓰는 것» 을 쓰지 않는 팩에서는 원작과 똑같이 돈다 |
@@ -108,11 +127,30 @@ Output `build/libs/iris-fabric-1.12.4.5+mc26.4.jar`. The fork version is `quada_
 
 블렌드 이름 `RAD_MAX` 를 더했다 — 식 MAX · 계수 ONE ONE(깊이 범위 판이 쓴다).
 
+### ④ 스텐실 따르기 (`1.12.4.6`)
+
+원작은 팩 프로그램으로 바꿔 그릴 때 바닐라 파이프라인의 스텐실 시험을 버린다. 포크는 그대로 따른다.
+
+- 조건 셋이 모두 맞을 때만 — Vulkan 백엔드 · 그림자 패스가 아님 · 그리는 패스의 깊이 첨부에 스텐실 면이 있음(`S8` · `D16S8` · `D24S8` · `D32S8`)
+- 그러면 바닐라 파이프라인의 `DepthStencilState.stencilTest()`(앞 · 뒷면 비교 · 동작 · 마스크 · 기준값)를 팩 파이프라인에 그대로 싣는다
+- 렌더 패스는 스텐실을 깊이와 같은 꼴로 불러오고 저장한다(원작은 버림)
+- 표지: `net.irisshaders.iris.RadStencil.supported()`(이 기능이 있는가) · `hasStencil(vkFormat)`
+
+### ⑤ 판 사이 고리 (`1.12.4.7`)
+
+다른 모드가 반투명 판마다 자기 그림을 끼워 넣게 한다.
+
+- `net.irisshaders.iris.RadOit.addWorldPassHook(IntConsumer)` — 반투명 판(1 · 6 · 7 · 2 · 3) 패스를 닫은 직후, 판 사이 버퍼 넘기기 앞에서 그 판 번호로 부른다
+- 팩이 `radOitPass` 를 쓰지 않으면 판 0 으로 한 번 부른다
+- 고리가 던진 예외는 경고 한 줄(`[RAD-OIT] 판 사이 고리가 깨졌다`)로 남기고 그림은 이어 간다
+- 등록한 것이 없으면 동작은 앞 판과 같다
+
 ## 팩이 쓰는 것
 
 - 유니폼 `uniform int radOitPass;` — 지금 판 번호(위 표 · 0 = 한 판)
 - 조각을 고르는 함수 이름(팩 `radOitWrite.glsl`) — `RadOitSplit` · `RadOitHand`(알파 블렌드만 OIT) · `RadOitSplitVfx`(알파 · 미리곱 · 가산) · `RadOitSplitWater` · `RadOitCloud`(블렌드와 상관없이) · `radOitPass > 1) discard`(1판만)
 - 이 포크를 쓰는 팩: 팀 셰이더팩 `BSL_quadaFork`(비공개 · BSL 10.1.9 위)
+- ④ · ⑤ 를 쓰는 모드: 팀 모드 ShaderFX `0.27.1+26.4`(비공개) — 셰이더 켬 스텐실 포털(반사로 찾고 없으면 스텐실 없는 모습으로 그린다)
 
 ## 빌드
 
@@ -120,4 +158,4 @@ Output `build/libs/iris-fabric-1.12.4.5+mc26.4.jar`. The fork version is `quada_
 JAVA_HOME=<JDK 25> ./gradlew build
 ```
 
-산출물 `build/libs/iris-fabric-1.12.4.5+mc26.4.jar`. 포크 판 번호는 `gradle.properties` 의 `quada_fork_version`.
+산출물 `build/libs/iris-fabric-1.12.4.7+mc26.4.jar`. 포크 판 번호는 `gradle.properties` 의 `quada_fork_version`.
