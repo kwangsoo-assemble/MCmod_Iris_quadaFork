@@ -1,0 +1,387 @@
+package net.irisshaders.iris;
+
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+
+import com.google.common.collect.ImmutableSet;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.commands.GpuQueryPool;
+import net.irisshaders.iris.gl.blending.BlendMode;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+// quadaFork — 반투명 그리기 판 상태 · 팩 셰이더가 radOitPass 를 쓸 때만 돈다
+public final class RadOit {
+	// 0 한 판(원래) · 1 OIT 아닌 조각 판 · 6 깊이 범위 판 · 7 투과량 판 · 2 색 누적 판 · 3 물 · 유리 맨 앞 한 겹
+	public static int pass = 0;
+	private static int users = 0;
+	private static Consumer<RenderPass> third = null;
+	private static final Map<RenderPipeline, RenderPipeline> NO_DEPTH_WRITE = new IdentityHashMap<>();
+	// 팩 RaD OIT 버퍼 — 12 깊이 범위(6판 씀) · 13 · 14 투과량 칸(7판 씀)
+	private static final int RANGE = 12;
+	private static final int[] BINS = {13, 14};
+
+	private RadOit() {
+	}
+
+	// ── 판 건너뛰기 · 재는 칸 — 팩 shaders.properties rad.oitSkip · rad.oitTiming(없으면 둘 다 끔) ──
+	private static boolean skip = false;
+	private static boolean timing = false;
+	private static boolean inHand = false;
+
+	public static void configure(boolean skipDraws, boolean measure) {
+		skip = skipDraws;
+		timing = measure;
+		Timing.reset();
+		Iris.logger.info("[RAD-OIT] skip {} · timing {}", skip, timing);
+	}
+
+	// 팩이 OIT 조각을 고르는 길 — radOitWrite.glsl 의 부르는 함수(프로그램 글에서 찾는다)
+	public static final int ROUTE_BLEND = 0;  // RadOitSplit · RadOitHand — 알파 블렌드(770 · 771)만 OIT
+	public static final int ROUTE_VFX = 1;  // RadOitSplitVfx — 알파 · 미리곱 · 가산
+	public static final int ROUTE_ALWAYS = 2;  // RadOitSplitWater · RadOitCloud — 블렌드와 상관없이 OIT 일 수 있다
+	public static final int ROUTE_FIRST = 3;  // RAD_OIT_FIRST_ONLY — 1판만
+	public static final int ROUTE_UNKNOWN = 4;  // 위 어느 것도 아님 — 건너뛰지 않는다
+
+	public static int route(Collection<String> sources) {
+		boolean vfx = false, always = false, first = false, blend = false;
+		for (var text : sources) {
+			vfx |= text.contains("RadOitSplitVfx(albedo");
+			always |= text.contains("RadOitSplitWater(albedo") || text.contains("RadOitCloud(albedo");
+			first |= text.contains("radOitPass > 1) discard");
+			blend |= text.contains("RadOitSplit(albedo") || text.contains("RadOitHand(albedo");
+		}
+		if (always) return ROUTE_ALWAYS;
+		if (vfx) return ROUTE_VFX;
+		if (first) return ROUTE_FIRST;
+		return blend ? ROUTE_BLEND : ROUTE_UNKNOWN;
+	}
+
+	// 블렌드 갈래 — 팩 RadOitSplitVfx 와 같은 가름(blendFunc 색 src · dst GL 값)
+	public static final int ALPHA = 0, PREMUL = 1, ADD = 2, OTHER = 3, NONE = 4;
+	private static final String[] KIND_NAMES = {"알파", "미리곱", "가산", "그 밖", "블렌드 없음"};
+
+	public static int blendKind(BlendMode blend) {
+		if (blend == null) return NONE;
+		int src = blend.srcRgb(), dst = blend.dstRgb();
+		if (src == 770 && dst == 771) return ALPHA;
+		if (src == 1 && dst == 771) return PREMUL;
+		if (dst == 1 && (src == 770 || src == 1)) return ADD;
+		return OTHER;
+	}
+
+	// 이 그리기가 이 판에서 조각을 하나도 남기지 않는가 — 팩이 끝(RadOitRoute)에서 버리는 조건과 같다
+	public static boolean drawsNothing(int route, int kind) {
+		if (!skip || pass == 0) return false;
+		return switch (route) {
+			case ROUTE_FIRST -> pass > 1;
+			case ROUTE_BLEND -> pass != 1 && kind != ALPHA;
+			case ROUTE_VFX -> kind == ADD ? pass != 2 : (kind == OTHER || kind == NONE) && pass != 1;
+			default -> false;
+		};
+	}
+
+	// 그리기 수 — 재는 칸이 켜졌을 때만 · 돌려준 값 그대로 돌려준다
+	public static boolean count(boolean skipped, int kind) {
+		if (timing) Timing.draw(inHand ? (pass == 1 ? 5 : 6) : slot(pass), kind, skipped);
+		return skipped;
+	}
+
+	private static int slot(int p) {
+		return switch (p) {
+			case 1 -> 0;
+			case 6 -> 1;
+			case 7 -> 2;
+			case 2 -> 3;
+			default -> 4;
+		};
+	}
+
+	// 판별 GPU 시간 — 타임스탬프 질의 묶음 넷을 돌려 쓴다(값은 몇 프레임 늦게 · 기다리지 않는다)
+	private static final class Timing {
+		static final int RING = 4, MARKS = 8;
+		static final String[] SLOTS = {"1", "6", "7", "2", "3", "손1", "손2"};
+		static GpuQueryPool[] pools;
+		static final boolean[][] written = new boolean[RING][MARKS];
+		static int frame = -1;
+		static final long[] gpu = new long[6];
+		static int worldFrames, handFrames;
+		static final long[][] drawn = new long[7][5];
+		static final long[][] skipped = new long[7][5];
+		static long since = System.nanoTime();
+		static boolean failed = false;
+
+		static void reset() {
+			for (var row : drawn) java.util.Arrays.fill(row, 0);
+			for (var row : skipped) java.util.Arrays.fill(row, 0);
+			java.util.Arrays.fill(gpu, 0);
+			worldFrames = handFrames = 0;
+			since = System.nanoTime();
+		}
+
+		static void draw(int slot, int kind, boolean skip) {
+			(skip ? skipped : drawn)[slot][kind]++;
+		}
+
+		static GpuQueryPool pool() {
+			return pools == null ? null : pools[Math.floorMod(frame, RING)];
+		}
+
+		static void mark(int index) {
+			var pool = pool();
+			if (pool == null) return;
+			try {
+				RenderSystem.getDevice().createCommandEncoder().writeTimestamp(pool, index);
+				written[Math.floorMod(frame, RING)][index] = true;
+			} catch (RuntimeException e) {
+				fail(e);
+			}
+		}
+
+		static void fail(RuntimeException e) {
+			if (!failed) Iris.logger.warn("[RAD-OIT] GPU 시간 없음 — 타임스탬프 질의 실패", e);
+			failed = true;
+			pools = null;
+		}
+
+		// 세계 반투명 묶음마다 한 번 — 이 묶음의 질의 자리를 넘기 전에 네 프레임 전 값을 읽는다
+		static void beginFrame() {
+			if (!failed && pools == null) {
+				try {
+					pools = new GpuQueryPool[RING];
+					for (int i = 0; i < RING; i++) pools[i] = RenderSystem.getDevice().createTimestampQueryPool(MARKS);
+				} catch (RuntimeException e) {
+					fail(e);
+				}
+			}
+			frame++;
+			var pool = pool();
+			if (pool != null) {
+				var w = written[Math.floorMod(frame, RING)];
+				try {
+					var v = pool.getValues(0, MARKS);
+					if (w[0] && w[5] && present(v, 0, 5)) {
+						for (int i = 0; i < 5; i++) gpu[i] += v[i + 1].getAsLong() - v[i].getAsLong();
+						worldFrames++;
+					}
+					if (w[6] && w[7] && present(v, 6, 7)) {
+						gpu[5] += v[7].getAsLong() - v[6].getAsLong();
+						handFrames++;
+					}
+				} catch (RuntimeException e) {
+					fail(e);
+				}
+				java.util.Arrays.fill(w, false);
+			}
+			long now = System.nanoTime();
+			if (now - since >= 10_000_000_000L) {
+				log((now - since) / 1e9);
+				reset();
+			}
+		}
+
+		static boolean present(java.util.OptionalLong[] v, int from, int to) {
+			for (int i = from; i <= to; i++) if (v[i].isEmpty()) return false;
+			return true;
+		}
+
+		static void log(double seconds) {
+			var out = new StringBuilder(String.format("[RAD-OIT] 판별 %.1f초 · 세계 %d프레임", seconds, worldFrames));
+			if (pools == null) {
+				out.append(" · GPU 시간 없음");
+			} else {
+				double total = 0;
+				out.append(" · GPU ms/프레임");
+				for (int i = 0; i < 5; i++) {
+					double ms = worldFrames == 0 ? 0 : gpu[i] / 1e6 / worldFrames;
+					total += ms;
+					out.append(String.format(" %s판 %.3f", SLOTS[i], ms));
+				}
+				out.append(String.format(" · 합 %.3f · 손 %.3f(%d프레임)", total, handFrames == 0 ? 0 : gpu[5] / 1e6 / handFrames, handFrames));
+			}
+			out.append(String.format(" · 건너뛰기 %s", skip ? "켬" : "끔"));
+			int frames = Math.max(worldFrames, 1);
+			for (int s = 0; s < 7; s++) {
+				out.append(" | ").append(SLOTS[s]).append("판 그리기/프레임");
+				for (int k = 0; k < 5; k++) {
+					if (drawn[s][k] + skipped[s][k] == 0) continue;
+					out.append(String.format(" %s %.1f", KIND_NAMES[k], drawn[s][k] / (double) frames));
+					if (skipped[s][k] > 0) out.append(String.format("(+건너뜀 %.1f)", skipped[s][k] / (double) frames));
+				}
+			}
+			Iris.logger.info(out.toString());
+		}
+	}
+
+	public static void addUser() {
+		users++;
+	}
+
+	public static void removeUser() {
+		users = Math.max(0, users - 1);
+	}
+
+	public static boolean active() {
+		return users > 0 && Iris.isPackInUseQuick();
+	}
+
+	// 깊이 범위 · 투과량 · 색 누적 판은 깊이를 안 쓴다
+	public static boolean noDepthWritePass() {
+		return pass == 6 || pass == 7 || pass == 2;
+	}
+
+	// gbuffers 가 OIT 버퍼를 읽을 때는 쓰는 짝의 반대(판 사이 복사본)
+	public static ImmutableSet<Integer> readCopySide(ImmutableSet<Integer> flipped) {
+		var set = new HashSet<>(flipped);
+		toggle(set, RANGE);
+		for (int index : BINS) {
+			toggle(set, index);
+		}
+		return ImmutableSet.copyOf(set);
+	}
+
+	private static void toggle(HashSet<Integer> set, int index) {
+		if (!set.remove(index)) {
+			set.add(index);
+		}
+	}
+
+	// 같은 바닐라 파이프라인을 깊이 쓰기만 끈 사본으로(깊이 비교는 그대로)
+	public static RenderPipeline noDepthWrite(RenderPipeline pipeline) {
+		var depth = pipeline.getDepthStencilState();
+		if (depth == null || !depth.writeDepth()) {
+			return pipeline;
+		}
+
+		return NO_DEPTH_WRITE.computeIfAbsent(pipeline, NoDepthWrite::new);
+	}
+
+	private static final class NoDepthWrite extends RenderPipeline {
+		private NoDepthWrite(RenderPipeline source) {
+			super(source.getLocation(), source.getShaders(), source.getShaderDefines(), source.getBindGroupLayouts(),
+				source.getColorTargetStates().toArray(new ColorTargetState[0]), withoutWrite(source.getDepthStencilState()),
+				source.getPolygonMode(), source.isCull(), source.getVertexFormatBindings().toArray(new VertexFormat[0]),
+				source.getPrimitiveTopology(), source.pushConstantSize());
+		}
+
+		private static DepthStencilState withoutWrite(DepthStencilState depth) {
+			return new DepthStencilState(depth.depthTest(), false, depth.depthBiasScaleFactor(), depth.depthBiasConstant(), depth.stencilTest());
+		}
+	}
+
+	// 색 누적 판 동안 지형 반투명 그리기를 남겨 둔다(3판에서 새 렌더 패스로 다시 부른다)
+	public static void keepThird(Consumer<RenderPass> draw) {
+		if (pass == 2) {
+			third = draw;
+		}
+	}
+
+	// 세계 반투명 묶음 — 판마다 렌더 패스를 새로 연다(투과량 칸을 다음 판이 읽는다)
+	public static void worldPasses(Consumer<RenderPass> draw, Supplier<RenderPass> open, Runnable afterSolid, IntsConsumer copy) {
+		if (!active()) {
+			run(draw, open);
+			return;
+		}
+
+		try {
+			if (timing) {
+				Timing.beginFrame();
+				Timing.mark(0);
+			}
+			pass = 1;
+			run(draw, open);
+			afterSolid.run();
+			if (timing) Timing.mark(1);
+			pass = 6;
+			run(draw, open);
+			copy.accept(RANGE);
+			if (timing) Timing.mark(2);
+			pass = 7;
+			run(draw, open);
+			copy.accept(BINS);
+			if (timing) Timing.mark(3);
+			pass = 2;
+			run(draw, open);
+			if (timing) Timing.mark(4);
+			if (third != null) {
+				var last = third;
+				third = null;
+				pass = 3;
+				run(last, open);
+			}
+			if (timing) Timing.mark(5);
+		} finally {
+			pass = 0;
+			third = null;
+		}
+	}
+
+	@FunctionalInterface
+	public interface IntsConsumer {
+		void accept(int... indices);
+	}
+
+	private static void run(Consumer<RenderPass> draw, Supplier<RenderPass> open) {
+		try (var renderPass = open.get()) {
+			draw.accept(renderPass);
+		}
+	}
+
+	// 손 반투명 — 1 · 2판(팩이 손 몫 버퍼에 따로 덮는다)
+	public static void handPasses(Runnable draw) {
+		if (!active()) {
+			draw.run();
+			return;
+		}
+
+		try {
+			inHand = true;
+			if (timing) Timing.mark(6);
+			pass = 1;
+			draw.run();
+			pass = 2;
+			draw.run();
+			if (timing) Timing.mark(7);
+		} finally {
+			pass = 0;
+			inHand = false;
+		}
+	}
+}
+
+// ════ 설명 ════
+// [판 차례] 왜: 바닐라 26.4 OIT(OitStage)와 같은 «투과 곡선» 생각 — 조각마다 자기 앞에 있는 반투명이 빛을 얼마나 가리는지 곱해 더한다.
+//   1판: OIT 아닌 조각(글자 · 불투명 파츠)이 깊이를 쓴다 · 그 뒤 depthtex1 을 다시 복사해 물 안개가 그 깊이를 본다(물 뒤 글자가 물 색에 묻히던 것 · 🙋 2026-12-15).
+//   6판: OIT 조각 전부가 깊이 범위 버퍼에 (-가까운, 먼) 선형 깊이를 RAD_MAX 블렌드로 남긴다 — 화소마다 칸을 그 범위에 촘촘히 편다.
+//   7판: OIT 조각 전부가 깊이 칸 버퍼에 흡수량을 더한다 — 더하기라 그리는 차례와 상관없다.
+//   2판: OIT 조각이 칸에서 «자기 앞 투과량» 을 읽어 색에 곱해 누적 버퍼에 더한다 — 칸을 읽으려고 7판과 렌더 패스를 끊는다.
+//   gbuffers 는 읽는 짝 = 쓰는 짝(ExtendedShader 샘플러 · WorldRenderTargets 쓰기가 같은 뒤집힘 집합)이라 그대로면 그리면서 읽는다 →
+//   판 사이에 쓴 짝을 반대 짝으로 복사하고, radOitPass 셰이더의 샘플러만 12 · 13 · 14 를 반대 짝으로 읽는다(합성은 쓴 짝 그대로).
+//   그 앞 꼴(가중 평균 OIT · rad.3 까지)은 겹의 앞뒤를 몰라 유리 · 물 · 구름이 반반 섞였다(🙋 «물과 구름이 타 반투명 요소와 색이 섞이는게 많이 어색한듯 해»).
+// [noDepthWrite] 왜: 반투명 조각이 깊이를 쓰면 그 뒤에 늦게 그려지는 반투명이 깊이 비교로 버려진다 —
+//   🙋 2026-12-15 확인: QAT 후광 뒤 슬라임 · 유리 · 파티클 · 구름 · 다른 QAT 글자 … 이 안 보였다(그리는 차례 그대로).
+//   6 · 7 · 2판만 깊이 쓰기를 끈 사본 파이프라인으로 그린다(파이프라인 키가 달라 따로 만들어진다).
+// [RAD_MAX] 왜: Iris 팩 blend 줄은 계수 넷뿐이고 Vulkan 연산은 ADD 로 박혀 있다 — 바닐라 26.4 깊이 범위처럼 MAX 가 있어야 범위를 순서 없이 모은다.
+//   계수 낱말 RAD_MAX(값 GL_MAX)를 표지로 넣어 VulkanGraphicsPipeline · GlPipelineState 가 연산을 바꾼다.
+// [3판] 왜: BSL 굴절 · 카메라 물속 안개 · 빛줄기는 맨 앞 물 · 유리 한 겹의 깊이(depthtex0)와 표지(colortex6 · 1)를 읽는다.
+//   그 깊이는 모든 OIT 판 뒤에 써야 한다 — 먼저 쓰면 그 뒤 반투명이 물 · 유리 뒤에서 깊이 비교로 버려진다(유리 뒤 연기가 사라지던 것).
+//   그래서 2판의 지형 반투명 호출을 남겨 두었다가 끝에 원래(깊이 쓰는) 파이프라인으로 한 번 더 부른다 · 셰이더가 radOitPass 3 에서 깊이 · 표지만 남긴다.
+// [감싸는 자리] 왜: executeClassicTransparency 안에 엔티티 · 지형 · 파티클 · 구름 · 날씨 · 월드 경계가 다 있다 — 통째로 감싸야 구름 · 날씨도 칸에 든다.
+//   손 반투명은 프레임그래프 뒤 따로(다른 투영으로) 그려져 세계 칸과 깊이 눈금이 맞지 않는다 → 1 · 2판만 · 팩이 손 몫 버퍼에 덮는다.
+//   설계: 하네스 projects/mc_repositories/design/OIT_반투명전체_26.4/plan.md 「개발 중 바뀐 것」
+// [구름] 왜: rad.3 의 구름 4 · 5판(깊이만 → 맨 앞 면만)은 없앴다 — 투과 곡선에서는 뒤 면이 앞 면 투과량만큼 흐려지고, 구름 깊이를 쓰면 구름 뒤 반투명이 다시 막힌다.
+// [판 건너뛰기] 왜: 판마다 묶음 통째를 다시 그려, 블렌드만으로 «이 판에서 조각을 하나도 안 남긴다» 가 정해지는 그리기도 정점 · 조각을 다 돈다(팩이 끝에서 버림).
+//   drawsNothing 은 팩 radOitWrite.glsl 의 끝 갈래와 같은 조건이다 — 그 함수를 바꾸면 여기도 같이(갈래는 프로그램 글의 부르는 함수 이름으로 가린다).
+//   물 · 구름(ROUTE_ALWAYS)은 블렌드와 상관없이 OIT 라 거르지 않는다 · 알파 · 미리곱 블렌드는 조각 알파로 갈래가 정해져 거르지 않는다.
+//   설계: 하네스 projects/mc_repositories/design/OIT_비용줄이기_26.4/plan.md §4
+// [재는 칸] 왜: FPS 만으로는 장면 흔들림(효과 순환)에 묻혀 판 하나 몫(1 ms 안팎)을 못 가른다 — 판 사이 GPU 타임스탬프로 판마다 잰다.
+//   질의 묶음 넷을 돌려 써 네 프레임 늦은 값을 기다리지 않고 읽는다 · 눈금은 그대로(NVIDIA 1 눈금 = 1 ns) · 판 사이 복사는 앞 판 몫에 든다.
+// [users] 왜: radOitPass 를 선언한 셰이더가 없으면(RAD_OIT 끔 · 다른 팩) 한 판 그대로 — 그리기 수가 늘지 않는다.

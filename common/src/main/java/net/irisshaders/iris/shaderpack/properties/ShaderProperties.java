@@ -85,6 +85,8 @@ public class ShaderProperties {
 	private OptionalBoolean dynamicHandLight = OptionalBoolean.DEFAULT;
 	private OptionalBoolean supportsColorCorrection = OptionalBoolean.DEFAULT;
 	private OptionalBoolean oldLighting = OptionalBoolean.DEFAULT;
+	private OptionalBoolean radOitSkip = OptionalBoolean.DEFAULT;  // quadaFork — 반투명 판 건너뛰기
+	private OptionalBoolean radOitTiming = OptionalBoolean.DEFAULT;  // quadaFork — 반투명 판 재는 칸
 	private OptionalBoolean shadowTerrain = OptionalBoolean.DEFAULT;
 	private OptionalBoolean shadowTranslucent = OptionalBoolean.DEFAULT;
 	private OptionalBoolean shadowEntities = OptionalBoolean.DEFAULT;
@@ -195,6 +197,8 @@ public class ShaderProperties {
 			handleBooleanDirective(key, value, "oldHandLight", bool -> oldHandLight = bool);
 			handleBooleanDirective(key, value, "dynamicHandLight", bool -> dynamicHandLight = bool);
 			handleBooleanDirective(key, value, "oldLighting", bool -> oldLighting = bool);
+			handleBooleanDirective(key, value, "rad.oitSkip", bool -> radOitSkip = bool);
+			handleBooleanDirective(key, value, "rad.oitTiming", bool -> radOitTiming = bool);
 			handleBooleanDirective(key, value, "shadowTerrain", bool -> shadowTerrain = bool);
 			handleBooleanDirective(key, value, "shadowTranslucent", bool -> shadowTranslucent = bool);
 			handleBooleanDirective(key, value, "shadowEntities", bool -> shadowEntities = bool);
@@ -819,6 +823,14 @@ public class ShaderProperties {
 
 	public OptionalBoolean getOldLighting() {
 		return oldLighting;
+	}
+
+	public OptionalBoolean getRadOitSkip() {
+		return radOitSkip;
+	}
+
+	public OptionalBoolean getRadOitTiming() {
+		return radOitTiming;
 	}
 
 	public OptionalBoolean getShadowTerrain() {

@@ -217,6 +217,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 			this.shouldRenderVignette = programSet.getPackDirectives().vignette();
 			this.shouldWriteRainAndSnowToDepthBuffer = programSet.getPackDirectives().rainDepth();
 			this.oldLighting = programSet.getPackDirectives().isOldLighting();
+			net.irisshaders.iris.RadOit.configure(programSet.getPackDirectives().isRadOitSkip(), programSet.getPackDirectives().isRadOitTiming());
 			this.updateNotifier = new FrameUpdateNotifier();
 			this.packDirectives = programSet.getPackDirectives();
 			this.customTextureMap = programSet.getPackDirectives().getTextureMap();
@@ -1079,6 +1080,25 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 		centerDepthSampler.sampleCenterDepth();
 
 		renderTargets.copyPreHandDepth();
+	}
+
+	// quadaFork — OIT 판 사이 · 쓴 짝을 gbuffers 가 읽는 짝으로 복사
+	public void radCopyOitTargets(int... indices) {
+		var encoder = RenderSystem.getDevice().createCommandEncoder();
+		for (int index : indices) {
+			var target = renderTargets.get(index);
+			if (target == null) {
+				continue;
+			}
+			boolean written = flippedAfterTranslucent.contains(index);
+			encoder.copyTextureToTexture(target.getTextureView(written, false).texture(), target.getTextureView(!written, false).texture(),
+				0, 0, 0, 0, 0, target.getWidth(), target.getHeight());
+		}
+	}
+
+	// quadaFork — 반투명 1판(불투명 조각) 뒤 depthtex1 다시 복사
+	public void radCopyTranslucentDepth() {
+		renderTargets.copyPreTranslucentDepth();
 	}
 
 	@Override

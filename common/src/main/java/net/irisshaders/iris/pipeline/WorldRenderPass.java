@@ -134,6 +134,21 @@ public class WorldRenderPass extends ForwardingRenderPass {
 	}
 
 	@Override
+	protected boolean skipDraw() {
+		if (net.irisshaders.iris.RadOit.pass == 0 || this.pipeline == null) {
+			return false;
+		}
+
+		var shader = this.pipeline.shader();
+		if (!shader.usesRadOitPass()) {
+			return net.irisshaders.iris.RadOit.count(net.irisshaders.iris.RadOit.pass >= 2, net.irisshaders.iris.RadOit.NONE);
+		}
+
+		int kind = shader.radBlendKind(this.pipeline.source());
+		return net.irisshaders.iris.RadOit.count(net.irisshaders.iris.RadOit.drawsNothing(shader.radOitRoute(), kind), kind);
+	}
+
+	@Override
 	protected void beforeDraw() {
 		if (this.pipeline == null || this.pipeline.isClosed()) {
 			throw new IllegalStateException("somehow got here without a valid override. that's bad!");

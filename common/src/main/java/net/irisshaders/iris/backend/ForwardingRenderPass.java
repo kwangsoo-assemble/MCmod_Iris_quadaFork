@@ -19,6 +19,11 @@ public abstract class ForwardingRenderPass implements RenderPassBackend {
 		this.delegate = delegate;
 	}
 
+	// quadaFork — 반투명 두 판에서 이 그리기를 건너뛸지
+	protected boolean skipDraw() {
+		return false;
+	}
+
 	protected void beforeDraw() {
 	}
 
@@ -84,48 +89,72 @@ public abstract class ForwardingRenderPass implements RenderPassBackend {
 
 	@Override
 	public void draw(int count, int instances, int first, int firstInstance) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.draw(count, instances, first, firstInstance);
 	}
 
 	@Override
 	public void drawIndexed(int count, int instances, int first, int offset, int firstInstance) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.drawIndexed(count, instances, first, offset, firstInstance);
 	}
 
 	@Override
 	public void drawIndirect(GpuBufferSlice commands, int count) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.drawIndirect(commands, count);
 	}
 
 	@Override
 	public void drawIndexedIndirect(GpuBufferSlice commands, int count) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.drawIndexedIndirect(commands, count);
 	}
 
 	@Override
 	public void multiDraw(IntBuffer commands, int instances, int firstInstance, int count) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.multiDraw(commands, instances, firstInstance, count);
 	}
 
 	@Override
 	public void multiDrawIndexed(IntBuffer commands, int instances, int firstInstance, int count) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.multiDrawIndexed(commands, instances, firstInstance, count);
 	}
 
 	@Override
 	public void multiDraw(IntBuffer first, IntBuffer counts, int count) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.multiDraw(first, counts, count);
 	}
 
 	@Override
 	public void multiDrawIndexed(PointerBuffer offsets, IntBuffer counts, IntBuffer bases, int count) {
+		if (this.skipDraw()) {
+			return;
+		}
 		this.beforeDraw();
 		this.delegate.multiDrawIndexed(offsets, counts, bases, count);
 	}

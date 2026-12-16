@@ -44,6 +44,10 @@ subprojects {
         val isReleaseBuild = project.hasProperty("build.release")
         val buildId = System.getenv("GITHUB_RUN_NUMBER")
 
+        // quadaFork(로컬 빌드) — 판은 gradle.properties quada_fork_version
+        if (!isReleaseBuild && buildId == null)
+            return rootProject.property("quada_fork_version").toString() + "+mc" + MINECRAFT_VERSION
+
         if (isReleaseBuild) {
             builder.append(MOD_VERSION)
         } else {
@@ -56,8 +60,6 @@ subprojects {
         if (!isReleaseBuild) {
             if (buildId != null) {
                 builder.append("-build.${buildId}")
-            } else {
-                builder.append("-local")
             }
         }
 

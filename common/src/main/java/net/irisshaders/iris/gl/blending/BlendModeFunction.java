@@ -16,7 +16,11 @@ public enum BlendModeFunction {
 	ONE_MINUS_SRC_ALPHA(GL11.GL_ONE_MINUS_SRC_ALPHA),
 	DST_ALPHA(GL11.GL_DST_ALPHA),
 	ONE_MINUS_DST_ALPHA(GL11.GL_ONE_MINUS_DST_ALPHA),
-	SRC_ALPHA_SATURATE(GL11.GL_SRC_ALPHA_SATURATE);
+	SRC_ALPHA_SATURATE(GL11.GL_SRC_ALPHA_SATURATE),
+	// quadaFork — 계수가 아니라 «MAX 연산» 표지(네 칸 모두 RAD_MAX 로 쓴다)
+	RAD_MAX(BlendModeFunction.RAD_MAX_ID);
+
+	public static final int RAD_MAX_ID = 0x8008;
 
 	private final int glId;
 

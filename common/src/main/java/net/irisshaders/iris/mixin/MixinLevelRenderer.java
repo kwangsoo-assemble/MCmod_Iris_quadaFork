@@ -246,9 +246,10 @@ public abstract class MixinLevelRenderer {
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4fStack;popMatrix()Lorg/joml/Matrix4fStack;"))
 	private void iris$endLevelRender(GraphicsResourceAllocator resourceAllocator, boolean renderOutline, CameraRenderState cameraState,
 		GpuBufferSlice fogBuffer, boolean consistentDepthRequired, CallbackInfo ci) {
-		HandRenderer.getInstance().renderTranslucent(cameraState.viewRotationMatrix, cameraState.cameraEntityPartialTicks,
-			Minecraft.getInstance().gameRenderer.mainCamera(), this.levelRenderState.cameraRenderState,
-			Minecraft.getInstance().gameRenderer, this.pipeline);
+		// quadaFork — 손 반투명은 1 · 2판
+		net.irisshaders.iris.RadOit.handPasses(() -> HandRenderer.getInstance().renderTranslucent(cameraState.viewRotationMatrix,
+			cameraState.cameraEntityPartialTicks, Minecraft.getInstance().gameRenderer.mainCamera(),
+			this.levelRenderState.cameraRenderState, Minecraft.getInstance().gameRenderer, this.pipeline));
 		Profiler.get().popPush("iris_final");
 
 		if (Iris.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
@@ -300,6 +301,15 @@ public abstract class MixinLevelRenderer {
 		pipeline.setPhase(WorldRenderingPhase.fromTerrainRenderType(group));
 		original.call(instance, group, renderPass, gpuSampler, gpuTextureView, improvedFogTextures, b, b1);
 		pipeline.setPhase(WorldRenderingPhase.NONE);
+
+		// quadaFork — 지형 반투명을 3판으로 한 번 더(OIT 판이 다 끝난 뒤 · 새 렌더 패스에)
+		if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
+			net.irisshaders.iris.RadOit.keepThird(thirdPass -> {
+				pipeline.setPhase(WorldRenderingPhase.TERRAIN_TRANSLUCENT);
+				original.call(instance, group, thirdPass, gpuSampler, gpuTextureView, improvedFogTextures, b, b1);
+				pipeline.setPhase(WorldRenderingPhase.NONE);
+			});
+		}
 	}
 
 	// Fixes depth being messed up with chunk borders with shaders
@@ -379,11 +389,14 @@ public abstract class MixinLevelRenderer {
 		Profiler.get().popPush("iris_pre_translucent");
 		pipeline.beginTranslucents();
 
-		try (var newPass = RenderSystem.getDevice().createCommandEncoder()
-			.createRenderPass(() -> "Terrain", RenderPassLayouts.COLOR_DEPTH,
-				Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(),
-				Optional.empty(), Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty())) {
-			original.call(instance, chunkSectionsToRender, improvedFogTextures, preparedFrame, newPass, b);
-		}
+		// quadaFork — 반투명 묶음 통째를 판마다(1 · 7 · 2 · 3) 새 렌더 패스로
+		var irisPipeline = (IrisRenderingPipeline) pipeline;
+		net.irisshaders.iris.RadOit.worldPasses(
+			newPass -> original.call(instance, chunkSectionsToRender, improvedFogTextures, preparedFrame, newPass, b),
+			() -> RenderSystem.getDevice().createCommandEncoder()
+				.createRenderPass(() -> "Terrain", RenderPassLayouts.COLOR_DEPTH,
+					Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(),
+					Optional.empty(), Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty()),
+			irisPipeline::radCopyTranslucentDepth, irisPipeline::radCopyOitTargets);
 	}
 }

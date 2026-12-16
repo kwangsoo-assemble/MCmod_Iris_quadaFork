@@ -20,6 +20,15 @@ public class GlPipelineState {
 	public static void blendFunction(int attachment, BlendMode blend) {
 		var capabilities = GL.getCapabilities();
 
+		// quadaFork — RAD_MAX 는 식 MAX · 계수 ONE ONE(낱낱 식을 못 바꾸는 GL 은 더하기로 남는다)
+		if (capabilities.glBlendEquationSeparatei != 0) {
+			int equation = blend.radMax() ? GL14C.GL_MAX : GL14C.GL_FUNC_ADD;
+			GL40C.glBlendEquationSeparatei(attachment, equation, equation);
+		}
+		if (blend.radMax()) {
+			blend = new BlendMode(GL11C.GL_ONE, GL11C.GL_ONE, GL11C.GL_ONE, GL11C.GL_ONE);
+		}
+
 		if (capabilities.glBlendFuncSeparatei != 0) {
 			GL40C.glBlendFuncSeparatei(attachment, blend.srcRgb(), blend.dstRgb(), blend.srcAlpha(), blend.dstAlpha());
 			indexedBlend = true;

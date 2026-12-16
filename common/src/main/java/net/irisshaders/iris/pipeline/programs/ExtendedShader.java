@@ -65,6 +65,9 @@ public class ExtendedShader implements AutoCloseable {
 	private Map<String, List<GpuBufferSlice>> uniformBuffers = Map.of();
 	private boolean closed;
 	private GpuBuffer zeroVertices;
+	private final boolean usesRadOitPass;  // quadaFork — 반투명 두 판
+	private final int radOitRoute;  // quadaFork — 팩이 OIT 조각을 고르는 길(RadOit.ROUTE_*)
+	private final java.util.IdentityHashMap<RenderPipeline, Integer> radBlendKinds = new java.util.IdentityHashMap<>();
 
 	public ExtendedShader(IrisRenderingPipeline parent, String name, Map<PatchShaderType, String> sources, ProgramDirectives directives,
 		int[] drawBuffers, BlendModeOverride blendOverride, AlphaTest alpha, ShaderAttributeInputs inputs, VertexFormat vertexFormat,
@@ -84,6 +87,12 @@ public class ExtendedShader implements AutoCloseable {
 			}
 		});
 		this.sources = WorldShaderTransformer.patchMatrices(filtered, shaderKey.isIntensity());
+		this.usesRadOitPass = this.sources.values().stream().anyMatch(text -> text.contains("radOitPass"));
+		this.radOitRoute = net.irisshaders.iris.RadOit.route(this.sources.values());
+		if (this.usesRadOitPass) {
+			net.irisshaders.iris.RadOit.addUser();
+			net.irisshaders.iris.Iris.logger.info("[RAD-OIT] two-pass program {}", name);
+		}
 
 		var layout = VulkanShaderPatcher.discover(this.sources).layout();
 
@@ -111,7 +120,11 @@ public class ExtendedShader implements AutoCloseable {
 					() -> GlSampler.NEAREST, () -> this.texture(unit) == null ? null : this.texture(unit).sampler()));
 
 				var flipped = ImmutableSet.copyOf(shadow ? parent.getFlippedBeforeShadow() : parent.getWorldTargets().getFlippedBuffers(phase));
-				parent.addGbufferOrShadowSamplers(samplers, samplers, () -> flipped, shadow, inputs.hasTex(), inputs.hasLight(),
+				if (this.usesRadOitPass && !shadow) {
+					flipped = net.irisshaders.iris.RadOit.readCopySide(flipped);  // quadaFork — OIT 버퍼는 복사본 짝을 읽는다
+				}
+				var readFlipped = flipped;
+				parent.addGbufferOrShadowSamplers(samplers, samplers, () -> readFlipped, shadow, inputs.hasTex(), inputs.hasLight(),
 					inputs.hasOverlay(), phase);
 
 				samplers.addDrawTextureSampler(new TextureBinding("world/glint",
@@ -167,6 +180,19 @@ public class ExtendedShader implements AutoCloseable {
 		return this.name;
 	}
 
+	public boolean usesRadOitPass() {
+		return this.usesRadOitPass;
+	}
+
+	public int radOitRoute() {
+		return this.radOitRoute;
+	}
+
+	// quadaFork — 팩 blendFunc 와 같은 값(blend(vanilla))의 갈래 · 그리기마다 부르니 파이프라인마다 한 번만 셈
+	public int radBlendKind(RenderPipeline vanilla) {
+		return this.radBlendKinds.computeIfAbsent(vanilla, v -> net.irisshaders.iris.RadOit.blendKind(this.blend(v)));
+	}
+
 	public boolean isClosed() {
 		return this.closed;
 	}
@@ -193,7 +219,9 @@ public class ExtendedShader implements AutoCloseable {
 			throw new IllegalStateException("world program is closed: " + this.name);
 		}
 
-		var vanilla = override.source();
+		// quadaFork — 투과량 · 색 누적 판은 깊이를 안 쓴다
+		var vanilla = this.usesRadOitPass && net.irisshaders.iris.RadOit.noDepthWritePass()
+			? net.irisshaders.iris.RadOit.noDepthWrite(override.source()) : override.source();
 		var variant = Objects.requireNonNull(this.variants.get(phase), "world shader used in wrong phase");
 		this.drawResources = resources;
 
@@ -351,6 +379,9 @@ public class ExtendedShader implements AutoCloseable {
 
 		this.closed = true;
 		this.overrides.clear();
+		if (this.usesRadOitPass) {
+			net.irisshaders.iris.RadOit.removeUser();
+		}
 
 		if (this.zeroVertices != null) {
 			this.zeroVertices.close();

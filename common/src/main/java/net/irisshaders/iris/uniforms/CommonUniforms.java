@@ -54,6 +54,7 @@ public class CommonUniforms {
 		uniforms.drawUniform("gtextureId", UniformType.INT);
 		uniforms.drawUniform("gtextureSize", UniformType.VEC2I);
 		uniforms.drawUniform("blendFunc", UniformType.VEC4I);
+		uniforms.drawUniform("radOitPass", UniformType.INT);  // quadaFork — 반투명 두 판
 	}
 
 	public static void writeDrawUniforms(DrawUniforms uniforms) {
@@ -70,6 +71,7 @@ public class CommonUniforms {
 		uniforms.set1i("gtextureId", TextureTracker.INSTANCE.identity(texture));
 		uniforms.set2i("gtextureSize", texture == null ? 0 : texture.getWidth(0), texture == null ? 0 : texture.getHeight(0));
 		uniforms.set4i("blendFunc", blend.x, blend.y, blend.z, blend.w);
+		uniforms.set1i("radOitPass", net.irisshaders.iris.RadOit.pass);
 	}
 
 	private static Vector2i getAtlasSize() {

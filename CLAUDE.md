@@ -1,0 +1,28 @@
+# MCmod_Iris_quadaFork — 작업 안내
+
+Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰이더팩 OIT 를 위해 반투명 그리기를 여러 판으로 나눈다. 쓰는 사람 쪽 설명은 `README.md`(원본은 하네스 `projects/mc_repositories/readme_ko/MCmod_Iris_quadaFork.md`).
+
+- 설계 정본: 하네스 `projects/mc_repositories/design/` — `Iris_OIT_두판/brief.md`(두 판) · `OIT_반투명전체_26.4/plan.md`(바닐라 반투명 전부 · 투과 곡선) · `OIT_비용줄이기_26.4/plan.md`(판 건너뛰기 · 재는 칸) · `OIT_앞겹정확_26.4/`
+- 빌드: `JAVA_HOME="C:/Program Files/Java/jdk-25.0.4.1+1" ./gradlew --no-daemon -q build` → `build/libs/iris-fabric-<판>.jar` · NeoForge 는 `settings.gradle.kts` 에서 뺐다
+- 판: `기본버전.N+mc26.4` — `gradle.properties` `quada_fork_version` 넷째 자리를 jar 코드가 바뀔 때마다 올린다(하네스 저장소 규칙 «기본버전.N» · 옛 꼬리 `-rad.N` · rad.5 = 5)
+- 배포: 26.4 기본 프로필 `mods/` 에만(부계는 원작 Iris) · 옛 jar 는 하네스 `projects/_shared/rollback/` 로
+- 원격: `origin` = 우리 저장소(원작 이력 없이 — 첫 커밋 = 원작 `4f8a33f` 의 파일 그대로) · `upstream` = `IrisShaders/Iris`
+- 원작 기준: **`4f8a33f`**(가지 `26.4`) — 원작을 받을 때 `git fetch upstream` → `git diff <원작 기준> upstream/26.4 | git apply -3` → 커밋 «원작 받기 <옛> → <새>» → 이 줄의 원작 기준을 새 해시로(이력이 이어지지 않아 merge 는 쓰지 않는다)
+
+## 고친 자리
+
+| 자리 | 무엇 |
+|---|---|
+| `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 |
+| `mixin/MixinLevelRenderer` | 반투명 묶음을 판마다 다시 그림 · 손 반투명 1 · 2판 · 지형 반투명 3판 |
+| `pipeline/IrisRenderingPipeline` | 판 사이 버퍼 짝 넘기기 · 1판 뒤 `depthtex1` 다시 복사 |
+| `pipeline/WorldRenderPass` · `backend/ForwardingRenderPass` | 그리기 건너뛰기(`skipDraw`) |
+| `pipeline/programs/ExtendedShader` | 프로그램이 `radOitPass` 를 쓰는지 · 조각 고르는 길(`radOitRoute`) · 투과량 · 색 판 깊이 끔 |
+| `gl/blending/BlendMode` · `BlendModeFunction` · `opengl/GlPipelineState` · `vulkan/VulkanGraphicsPipeline` | 블렌드 `RAD_MAX`(식 MAX · 계수 ONE ONE) |
+| `shaderpack/properties/ShaderProperties` · `PackDirectives` | 팩 키 `rad.oitSkip` · `rad.oitTiming` |
+| `uniforms/CommonUniforms` | 유니폼 `radOitPass` |
+
+## 계약 — 이름을 바꾸지 않는다
+
+- 유니폼 `radOitPass` · 팩 키 `rad.oitSkip` · `rad.oitTiming` · 블렌드 `RAD_MAX` · 팩 함수 이름(`RadOitSplit*` · `RadOitHand` · `RadOitCloud`) · 팩 버퍼 12 · 13 · 14 · 로그 `[RAD-OIT]` — 팀 셰이더팩 `BSL_v10.1.8_quadaFork` 와 맞물린다(RaD 는 팀 접두어)
+- ⚠ `RadOit.route` 는 팩 셰이더 글에서 함수 호출 문자열을 찾는다 — 팩 함수 이름을 바꾸면 판 건너뛰기가 조용히 꺼진다(`ROUTE_UNKNOWN` = 건너뛰지 않음)

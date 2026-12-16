@@ -225,13 +225,16 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 						}
 					}
 
+					// quadaFork — RAD_MAX 는 계수 ONE ONE · 연산 MAX
+					boolean radMax = mode != null && mode.radMax();
+					int blendOp = radMax ? VK10.VK_BLEND_OP_MAX : VK10.VK_BLEND_OP_ADD;
 					attachments.get(i).blendEnable(mode != null)
-						.srcColorBlendFactor(mode == null ? VK10.VK_BLEND_FACTOR_ONE : BlendModeFunction.toVk(mode.srcRgb()))
-						.dstColorBlendFactor(mode == null ? VK10.VK_BLEND_FACTOR_ZERO : BlendModeFunction.toVk(mode.dstRgb()))
-						.colorBlendOp(VK10.VK_BLEND_OP_ADD)
-						.srcAlphaBlendFactor(mode == null ? VK10.VK_BLEND_FACTOR_ONE : BlendModeFunction.toVk(mode.srcAlpha()))
-						.dstAlphaBlendFactor(mode == null ? VK10.VK_BLEND_FACTOR_ZERO : BlendModeFunction.toVk(mode.dstAlpha()))
-						.alphaBlendOp(VK10.VK_BLEND_OP_ADD).colorWriteMask(writeMask);
+						.srcColorBlendFactor(mode == null || radMax ? VK10.VK_BLEND_FACTOR_ONE : BlendModeFunction.toVk(mode.srcRgb()))
+						.dstColorBlendFactor(mode == null ? VK10.VK_BLEND_FACTOR_ZERO : radMax ? VK10.VK_BLEND_FACTOR_ONE : BlendModeFunction.toVk(mode.dstRgb()))
+						.colorBlendOp(blendOp)
+						.srcAlphaBlendFactor(mode == null || radMax ? VK10.VK_BLEND_FACTOR_ONE : BlendModeFunction.toVk(mode.srcAlpha()))
+						.dstAlphaBlendFactor(mode == null ? VK10.VK_BLEND_FACTOR_ZERO : radMax ? VK10.VK_BLEND_FACTOR_ONE : BlendModeFunction.toVk(mode.dstAlpha()))
+						.alphaBlendOp(blendOp).colorWriteMask(writeMask);
 				}
 
 				colorBlend.pAttachments(attachments);

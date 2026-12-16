@@ -49,6 +49,8 @@ public class PackDirectives {
 	private boolean supportsEndFlash;
 	private boolean occlusionCulling;
 	private boolean oldLighting;
+	private boolean radOitSkip;
+	private boolean radOitTiming;
 	private boolean concurrentCompute;
 	private boolean oldHandLight;
 	private boolean prepareBeforeShadow;
@@ -92,6 +94,8 @@ public class PackDirectives {
 		supportsEndFlash = properties.supportsEndFlash().orElse(false);
 		occlusionCulling = properties.getOcclusionCulling().orElse(true);
 		oldLighting = properties.getOldLighting().orElse(false);
+		radOitSkip = properties.getRadOitSkip().orElse(false);
+		radOitTiming = properties.getRadOitTiming().orElse(false);
 		fallbackTex = properties.getFallbackTex();
 		supportsColorCorrection = properties.supportsColorCorrection().orElse(false);
 		concurrentCompute = properties.getConcurrentCompute().orElse(false);
@@ -228,6 +232,14 @@ public class PackDirectives {
 
 	public boolean isOldLighting() {
 		return oldLighting;
+	}
+
+	public boolean isRadOitSkip() {
+		return radOitSkip;
+	}
+
+	public boolean isRadOitTiming() {
+		return radOitTiming;
 	}
 
 	public boolean isOldHandLight() {
