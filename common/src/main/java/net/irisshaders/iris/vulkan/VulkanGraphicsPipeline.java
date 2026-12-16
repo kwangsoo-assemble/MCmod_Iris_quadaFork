@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.RadStencil;
 import net.irisshaders.iris.backend.PipelineState;
 import net.irisshaders.iris.gl.blending.BlendMode;
 import net.irisshaders.iris.gl.blending.BlendModeFunction;
@@ -309,8 +310,22 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 			if (depth != null) {
 				state.depthTestEnable(true).depthWriteEnable(depth.writeDepth()).depthCompareOp(VulkanConst.toVk(depth.depthTest()));
 			}
+			// quadaFork — 스텐실(RadStencil) · 패스 깊이에 스텐실 면이 있고 바닐라 파이프라인이 스텐실을 쓸 때만
+			var stencil = world.shadow() || !RadStencil.hasStencil(world.depthFormat()) || world.pipeline() == null ? null
+				: world.pipeline().getDepthStencilState() == null ? null : world.pipeline().getDepthStencilState().stencilTest();
+			if (stencil != null) {
+				state.stencilTestEnable(true);
+				stencilFace(state.front(), stencil.front());
+				stencilFace(state.back(), stencil.back());
+			}
 		}
 		return state;
+	}
+
+	private static void stencilFace(org.lwjgl.vulkan.VkStencilOpState target, com.mojang.renderpearl.api.pipeline.StencilTest.PerFace face) {
+		target.failOp(VulkanConst.toVk(face.fail())).passOp(VulkanConst.toVk(face.pass())).depthFailOp(VulkanConst.toVk(face.depthFail()))
+			.compareOp(VulkanConst.toVk(face.compare())).compareMask(face.compareMask() & 0xFF).writeMask(face.writeMask() & 0xFF)
+			.reference(face.reference() & 0xFF);
 	}
 
 	private static long createModule(VkDevice device, MemoryStack stack, ByteBuffer spirv) {
@@ -436,7 +451,7 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 				.get(outputFormats, depthFormat);
 			try (var stack = MemoryStack.stackPush()) {
 				var state = depthStencil(stack, world, VK10.VK_FORMAT_UNDEFINED);
-				var key = new DepthState(state.depthTestEnable(), state.depthWriteEnable(), state.depthCompareOp(), renderPass);
+				var key = DepthState.of(state, renderPass);
 				this.fragments.computeIfAbsent(key, unused -> this.compile(stack,
 					this.libraryInfo(stack, true, renderPass).pDepthStencilState(state).pMultisampleState(
 						VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default()
@@ -445,7 +460,7 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 		}
 
 		private long fragment(VkPipelineDepthStencilStateCreateInfo state, long renderPass) {
-			var key = new DepthState(state.depthTestEnable(), state.depthWriteEnable(), state.depthCompareOp(), renderPass);
+			var key = DepthState.of(state, renderPass);
 			var library = this.fragments.get(key);
 			if (library == null) {
 				throw new IllegalStateException("fragment library was not prepared: " + key);
@@ -515,7 +530,18 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 		public record RasterState(int polygonMode, int cullMode, int frontFace, float biasConstant, float biasSlope, long renderPass) {
 		}
 
-		public record DepthState(boolean test, boolean write, int compare, long renderPass) {
+		// quadaFork — 스텐실 칸(stencil · front · back) · 스텐실을 안 쓰면 셋 다 0 이라 옛 열쇠와 같은 몫
+		public record DepthState(boolean test, boolean write, int compare, long renderPass, boolean stencil, long front, long back) {
+			static DepthState of(VkPipelineDepthStencilStateCreateInfo state, long renderPass) {
+				boolean stencil = state.stencilTestEnable();
+				return new DepthState(state.depthTestEnable(), state.depthWriteEnable(), state.depthCompareOp(), renderPass, stencil,
+					stencil ? pack(state.front()) : 0, stencil ? pack(state.back()) : 0);
+			}
+
+			private static long pack(org.lwjgl.vulkan.VkStencilOpState face) {
+				return (long) face.failOp() | (long) face.passOp() << 4 | (long) face.depthFailOp() << 8 | (long) face.compareOp() << 12
+					| (long) (face.compareMask() & 0xFF) << 16 | (long) (face.writeMask() & 0xFF) << 24 | (long) (face.reference() & 0xFF) << 32;
+			}
 		}
 	}
 

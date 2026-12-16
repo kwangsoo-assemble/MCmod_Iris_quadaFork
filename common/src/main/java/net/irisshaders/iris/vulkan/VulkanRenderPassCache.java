@@ -38,9 +38,12 @@ public class VulkanRenderPassCache {
 	}
 
 	private static void describe(VkAttachmentDescription target, Attachment attachment) {
+		// quadaFork — 스텐실 면이 있는 깊이(RadStencil)는 깊이와 같이 읽고 남긴다 · 없으면 원래대로 DONT_CARE
+		boolean stencil = net.irisshaders.iris.RadStencil.hasStencil(attachment.format());
 		target.format(attachment.format()).samples(VK10.VK_SAMPLE_COUNT_1_BIT).loadOp(attachment.load())
-			.storeOp(VK10.VK_ATTACHMENT_STORE_OP_STORE).stencilLoadOp(VK10.VK_ATTACHMENT_LOAD_OP_DONT_CARE)
-			.stencilStoreOp(VK10.VK_ATTACHMENT_STORE_OP_DONT_CARE).initialLayout(attachment.layout()).finalLayout(attachment.layout());
+			.storeOp(VK10.VK_ATTACHMENT_STORE_OP_STORE).stencilLoadOp(stencil ? attachment.load() : VK10.VK_ATTACHMENT_LOAD_OP_DONT_CARE)
+			.stencilStoreOp(stencil ? VK10.VK_ATTACHMENT_STORE_OP_STORE : VK10.VK_ATTACHMENT_STORE_OP_DONT_CARE)
+			.initialLayout(attachment.layout()).finalLayout(attachment.layout());
 	}
 
 	public long get(int[] colors, int depth) {

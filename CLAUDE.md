@@ -21,8 +21,10 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 | `gl/blending/BlendMode` · `BlendModeFunction` · `opengl/GlPipelineState` · `vulkan/VulkanGraphicsPipeline` | 블렌드 `RAD_MAX`(식 MAX · 계수 ONE ONE) |
 | `shaderpack/properties/ShaderProperties` · `PackDirectives` | 팩 키 `rad.oitSkip` · `rad.oitTiming` |
 | `uniforms/CommonUniforms` | 유니폼 `radOitPass` |
+| `RadStencil.java`(새) · `vulkan/VulkanGraphicsPipeline` · `vulkan/VulkanRenderPassCache` | 스텐실 — 팩 파이프라인이 바닐라 파이프라인의 스텐실을 따른다(패스 깊이에 스텐실 면이 있을 때만) · 그 패스는 스텐실을 남긴다 · 조각 라이브러리 열쇠에 스텐실 칸 |
 
 ## 계약 — 이름을 바꾸지 않는다
 
 - 유니폼 `radOitPass` · 팩 키 `rad.oitSkip` · `rad.oitTiming` · 블렌드 `RAD_MAX` · 팩 함수 이름(`RadOitSplit*` · `RadOitHand` · `RadOitCloud`) · 팩 버퍼 12 · 13 · 14 · 로그 `[RAD-OIT]` — 팀 셰이더팩 `BSL_v10.1.8_quadaFork` 와 맞물린다(RaD 는 팀 접두어)
+- `RadStencil.supported()` — ShaderFX 가 반사로 찾는다(셰이더 켬 스텐실 포털 · 없으면 셰이더 끔 모습) · 클래스 · 함수 이름을 바꾸지 않는다
 - ⚠ `RadOit.route` 는 팩 셰이더 글에서 함수 호출 문자열을 찾는다 — 팩 함수 이름을 바꾸면 판 건너뛰기가 조용히 꺼진다(`ROUTE_UNKNOWN` = 건너뛰지 않음)
