@@ -1,16 +1,16 @@
 # MCmod_Iris_quadaFork
 
-> A fork of [Iris](https://github.com/IrisShaders/Iris) (IrisShaders). On top of Iris `1.12.4` for Minecraft **26.4**, it splits translucent drawing into several passes so a shader pack can blend translucency **order-independently (OIT)** — weighted average with a transmittance curve.
+> A fork of [Iris](https://github.com/IrisShaders/Iris) (IrisShaders). On top of Iris `1.12.4` for Minecraft **26.4.1**, it splits translucent drawing into several passes so a shader pack can blend translucency **order-independently (OIT)** — weighted average with a transmittance curve.
 
 > The changes in this fork were written with an AI coding tool (Claude Code) and checked in real use by the maintainer.
-> The first commit is upstream branch `26.4` at `4f8a33f` as is, and the fork commits sit on top of it — the upstream history is not included (see [IrisShaders/Iris](https://github.com/IrisShaders/Iris)).
+> The first commit is upstream branch `26.4.1` at `4f8a33f` as is, and the fork commits sit on top of it — the upstream history is not included (see [IrisShaders/Iris](https://github.com/IrisShaders/Iris)).
 
 ## At a glance
 
 | Item | Value |
 |---|---|
-| Version | `1.12.4.8+mc26.4` (upstream `1.12.4` + fork build 8) |
-| Target | Minecraft 26.4 · 26.4.1 · Fabric · client only (NeoForge is not built) |
+| Version | `1.12.4.8+mc26.4.1` (upstream `1.12.4` + fork build 8) |
+| Target | Minecraft 26.4.1 · Fabric · client only (NeoForge is not built) |
 | Swapping in | Remove the upstream `iris-fabric-*.jar` and add this jar (same mod id `iris` · settings kept) |
 | Shader packs | Packs that do not use "What a pack uses" below run exactly as on upstream |
 | License | LGPL-3.0 (same as upstream · `LICENSE`) |
@@ -66,7 +66,7 @@ Lets another mod draw its own work inside each translucent pass.
 
 ## Upstream fixes taken in
 
-- `1.12.4.8` — took in upstream `edc13d3` ("Add 26.4.1 support (remove bad injection)"). It fixes the game failing to start on 26.4.1 because the `MixinVulkanBackend` injection failed (still runs on 26.4)
+- `1.12.4.8` — took in upstream `edc13d3` ("Add 26.4.1 support (remove bad injection)"). It fixes the game failing to start on 26.4.1 because the `MixinVulkanBackend` injection failed (still runs on 26.4.1)
 
 ## What a pack uses
 
@@ -85,17 +85,17 @@ Output `build/libs/iris-fabric-1.12.4.8+mc26.4.jar`. The fork version is `quada_
 
 # 한국어
 
-> [Iris](https://github.com/IrisShaders/Iris)(IrisShaders)의 포크다 — Minecraft **26.4** 용 Iris `1.12.4` 위에서, 셰이더팩이 **반투명을 순서와 상관없이 섞어 그리는 OIT**(가중 평균 · 투과 곡선)를 쓸 수 있게 반투명 그리기를 여러 판으로 나눈다.
+> [Iris](https://github.com/IrisShaders/Iris)(IrisShaders)의 포크다 — Minecraft **26.4.1** 용 Iris `1.12.4` 위에서, 셰이더팩이 **반투명을 순서와 상관없이 섞어 그리는 OIT**(가중 평균 · 투과 곡선)를 쓸 수 있게 반투명 그리기를 여러 판으로 나눈다.
 
 > 이 포크의 바뀐 부분은 AI 코딩 도구(Claude Code)로 작성했고 유지보수자가 실제 사용으로 확인했다.
-> 원작 가지 `26.4` 의 `4f8a33f` 를 첫 커밋(원작 그대로)으로 두고, 그 위에 포크 커밋을 올렸다 — 원작 이력은 싣지 않았다(원작 저장소 [IrisShaders/Iris](https://github.com/IrisShaders/Iris) 에서 본다).
+> 원작 가지 `26.4.1` 의 `4f8a33f` 를 첫 커밋(원작 그대로)으로 두고, 그 위에 포크 커밋을 올렸다 — 원작 이력은 싣지 않았다(원작 저장소 [IrisShaders/Iris](https://github.com/IrisShaders/Iris) 에서 본다).
 
 ## 한눈에
 
 | 항목 | 값 |
 |---|---|
-| 버전 | `1.12.4.8+mc26.4`(원작 `1.12.4` + 포크 판 8) |
-| 타깃 | Minecraft 26.4 · 26.4.1 · Fabric · 클라이언트 전용(NeoForge 는 빌드하지 않는다) |
+| 버전 | `1.12.4.8+mc26.4.1`(원작 `1.12.4` + 포크 판 8) |
+| 타깃 | Minecraft 26.4.1 · Fabric · 클라이언트 전용(NeoForge 는 빌드하지 않는다) |
 | 바꿔 끼우기 | 원작 `iris-fabric-*.jar` 를 빼고 이 jar 를 넣는다(모드 id `iris` 같음 · 설정 그대로) |
 | 셰이더팩 | 아래 «팩이 쓰는 것» 을 쓰지 않는 팩에서는 원작과 똑같이 돈다 |
 | 라이선스 | LGPL-3.0(원작과 같음 · `LICENSE`) |
@@ -151,7 +151,7 @@ Output `build/libs/iris-fabric-1.12.4.8+mc26.4.jar`. The fork version is `quada_
 
 ## 원작 수정 들임
 
-- `1.12.4.8` — 원작 `edc13d3`(«Add 26.4.1 support (remove bad injection)») 를 들였다. 26.4.1 에서 `MixinVulkanBackend` 주입이 실패해 게임이 켜지지 않던 것을 고친다(26.4 에서도 그대로 돈다)
+- `1.12.4.8` — 원작 `edc13d3`(«Add 26.4.1 support (remove bad injection)») 를 들였다. 26.4.1 에서 `MixinVulkanBackend` 주입이 실패해 게임이 켜지지 않던 것을 고친다(26.4.1 에서도 그대로 돈다)
 
 ## 팩이 쓰는 것
 
