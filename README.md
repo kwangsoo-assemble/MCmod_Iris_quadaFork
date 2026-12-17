@@ -9,8 +9,8 @@
 
 | Item | Value |
 |---|---|
-| Version | `1.12.4.7+mc26.4` (upstream `1.12.4` + fork build 7) |
-| Target | Minecraft 26.4 · Fabric · client only (NeoForge is not built) |
+| Version | `1.12.4.8+mc26.4` (upstream `1.12.4` + fork build 8) |
+| Target | Minecraft 26.4 · 26.4.1 · Fabric · client only (NeoForge is not built) |
 | Swapping in | Remove the upstream `iris-fabric-*.jar` and add this jar (same mod id `iris` · settings kept) |
 | Shader packs | Packs that do not use "What a pack uses" below run exactly as on upstream |
 | License | LGPL-3.0 (same as upstream · `LICENSE`) |
@@ -64,6 +64,10 @@ Lets another mod draw its own work inside each translucent pass.
 - An exception thrown by a hook is logged as one warning line (`[RAD-OIT] 판 사이 고리가 깨졌다`) and drawing goes on
 - With nothing registered, behavior is the same as the previous build
 
+## Upstream fixes taken in
+
+- `1.12.4.8` — took in upstream `edc13d3` ("Add 26.4.1 support (remove bad injection)"). It fixes the game failing to start on 26.4.1 because the `MixinVulkanBackend` injection failed (still runs on 26.4)
+
 ## What a pack uses
 
 - Uniform `uniform int radOitPass;` — the current pass number (table above · 0 = single pass)
@@ -77,7 +81,7 @@ Lets another mod draw its own work inside each translucent pass.
 JAVA_HOME=<JDK 25> ./gradlew build
 ```
 
-Output `build/libs/iris-fabric-1.12.4.7+mc26.4.jar`. The fork version is `quada_fork_version` in `gradle.properties`.
+Output `build/libs/iris-fabric-1.12.4.8+mc26.4.jar`. The fork version is `quada_fork_version` in `gradle.properties`.
 
 # 한국어
 
@@ -90,8 +94,8 @@ Output `build/libs/iris-fabric-1.12.4.7+mc26.4.jar`. The fork version is `quada_
 
 | 항목 | 값 |
 |---|---|
-| 버전 | `1.12.4.7+mc26.4`(원작 `1.12.4` + 포크 판 7) |
-| 타깃 | Minecraft 26.4 · Fabric · 클라이언트 전용(NeoForge 는 빌드하지 않는다) |
+| 버전 | `1.12.4.8+mc26.4`(원작 `1.12.4` + 포크 판 8) |
+| 타깃 | Minecraft 26.4 · 26.4.1 · Fabric · 클라이언트 전용(NeoForge 는 빌드하지 않는다) |
 | 바꿔 끼우기 | 원작 `iris-fabric-*.jar` 를 빼고 이 jar 를 넣는다(모드 id `iris` 같음 · 설정 그대로) |
 | 셰이더팩 | 아래 «팩이 쓰는 것» 을 쓰지 않는 팩에서는 원작과 똑같이 돈다 |
 | 라이선스 | LGPL-3.0(원작과 같음 · `LICENSE`) |
@@ -145,6 +149,10 @@ Output `build/libs/iris-fabric-1.12.4.7+mc26.4.jar`. The fork version is `quada_
 - 고리가 던진 예외는 경고 한 줄(`[RAD-OIT] 판 사이 고리가 깨졌다`)로 남기고 그림은 이어 간다
 - 등록한 것이 없으면 동작은 앞 판과 같다
 
+## 원작 수정 들임
+
+- `1.12.4.8` — 원작 `edc13d3`(«Add 26.4.1 support (remove bad injection)») 를 들였다. 26.4.1 에서 `MixinVulkanBackend` 주입이 실패해 게임이 켜지지 않던 것을 고친다(26.4 에서도 그대로 돈다)
+
 ## 팩이 쓰는 것
 
 - 유니폼 `uniform int radOitPass;` — 지금 판 번호(위 표 · 0 = 한 판)
@@ -158,4 +166,4 @@ Output `build/libs/iris-fabric-1.12.4.7+mc26.4.jar`. The fork version is `quada_
 JAVA_HOME=<JDK 25> ./gradlew build
 ```
 
-산출물 `build/libs/iris-fabric-1.12.4.7+mc26.4.jar`. 포크 판 번호는 `gradle.properties` 의 `quada_fork_version`.
+산출물 `build/libs/iris-fabric-1.12.4.8+mc26.4.jar`. 포크 판 번호는 `gradle.properties` 의 `quada_fork_version`.
