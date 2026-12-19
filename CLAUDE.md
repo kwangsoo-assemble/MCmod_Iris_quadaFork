@@ -1,6 +1,6 @@
 # MCmod_Iris_quadaFork — 작업 안내
 
-Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰이더팩 OIT 를 위해 반투명 그리기를 여러 판으로 나눈다. 쓰는 사람 쪽 설명은 `README.md`(원본은 하네스 `projects/mc_repositories/readme_ko/MCmod_Iris_quadaFork.md`).
+Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰이더팩 OIT 를 위해 반투명 그리기를 여러 판으로 나눈다. 쓰는 사람 쪽 설명은 `README.md`(겉장) · 위키(원본은 하네스 `projects/mc_repositories/wiki/MCmod_Iris_quadaFork/`).
 
 - 설계 정본: 하네스 `projects/mc_repositories/design/` — `Iris_OIT_두판/brief.md`(두 판) · `OIT_반투명전체_26.4/plan.md`(바닐라 반투명 전부 · 투과 곡선) · `OIT_비용줄이기_26.4/plan.md`(판 건너뛰기 · 재는 칸) · `OIT_앞겹정확_26.4/`
 - 빌드: `JAVA_HOME="C:/Program Files/Java/jdk-25.0.4.1+1" ./gradlew --no-daemon -q build` → `build/libs/iris-fabric-<판>.jar` · NeoForge 는 `settings.gradle.kts` 에서 뺐다
