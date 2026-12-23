@@ -13,11 +13,11 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 
 | 자리 | 무엇 |
 |---|---|
-| `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3 · 4 시스루 글 덮기) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 · 판 사이 고리(`addWorldPassHook` · 판 패스를 닫은 직후 · 버퍼 넘기기 앞) |
-| `mixin/MixinLevelRenderer` | 반투명 묶음을 판마다 다시 그림 · 손 반투명 1 · 2판 · 지형 반투명 3판 · 시스루 글 4판(`executeSeeThrough`) |
+| `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3 · 5 시스루 글 한 장) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 · 판 사이 고리(`addWorldPassHook` · 판 패스를 닫은 직후 · 버퍼 넘기기 앞) |
+| `mixin/MixinLevelRenderer` | 반투명 묶음을 판마다 다시 그림 · 손 반투명 1 · 2판 · 지형 반투명 3판 · 시스루 글 5판(`executeSeeThrough`) |
 | `pipeline/IrisRenderingPipeline` | 판 사이 버퍼 짝 넘기기 · 1판 뒤 `depthtex1` 다시 복사 |
 | `pipeline/WorldRenderPass` · `backend/ForwardingRenderPass` | 그리기 건너뛰기(`skipDraw`) |
-| `pipeline/programs/ExtendedShader` | 프로그램이 `radOitPass` 를 쓰는지 · 조각 고르는 길(`radOitRoute`) · 투과량 · 색 판 깊이 끔 · 4판 누적 버퍼 블렌드 덮기 · 4판을 모르는 프로그램은 판 0 |
+| `pipeline/programs/ExtendedShader` | 프로그램이 `radOitPass` 를 쓰는지 · 조각 고르는 길(`radOitRoute`) · 투과량 · 색 판 깊이 끔 · 5판 시스루 장(colortex13) 블렌드 덮기 · 5판을 모르는 프로그램은 판 0 |
 | `gl/blending/BlendMode` · `BlendModeFunction` · `opengl/GlPipelineState` · `vulkan/VulkanGraphicsPipeline` | 블렌드 `RAD_MAX`(식 MAX · 계수 ONE ONE) |
 | `shaderpack/properties/ShaderProperties` · `PackDirectives` | 팩 키 `rad.oitSkip` · `rad.oitTiming` |
 | `uniforms/CommonUniforms` | 유니폼 `radOitPass` |
@@ -28,5 +28,5 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 - 유니폼 `radOitPass` · 팩 키 `rad.oitSkip` · `rad.oitTiming` · 블렌드 `RAD_MAX` · 팩 함수 이름(`RadOitSplit*` · `RadOitHand` · `RadOitCloud`) · 팩 버퍼 12 · 13 · 14 · 로그 `[RAD-OIT]` — 팀 셰이더팩 `BSL_v10.1.8_quadaFork` 와 맞물린다(RaD 는 팀 접두어)
 - `RadOit.addWorldPassHook(IntConsumer)` — ShaderFX 가 반사로 등록한다(셰이더 켬 포털 안 · 밖을 판마다) · 이름 · 인자를 바꾸지 않는다
 - `RadStencil.supported()` — ShaderFX 가 반사로 찾는다(셰이더 켬 스텐실 포털 · 없으면 셰이더 끔 모습) · 클래스 · 함수 이름을 바꾸지 않는다
-- ⚠ 팩이 4판을 아는지는 셰이더 글의 `radOitPass == 4` 로 가린다 — 팩에서 이 꼴을 바꾸면 시스루 글이 다시 반투명에 덮인다
+- ⚠ 팩이 5판을 아는지는 셰이더 글의 `radOitPass == 5` 로 가린다 — 팩에서 이 꼴을 바꾸면 시스루 글이 다시 반투명에 덮인다
 - ⚠ `RadOit.route` 는 팩 셰이더 글에서 함수 호출 문자열을 찾는다 — 팩 함수 이름을 바꾸면 판 건너뛰기가 조용히 꺼진다(`ROUTE_UNKNOWN` = 건너뛰지 않음)

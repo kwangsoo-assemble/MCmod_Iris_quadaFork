@@ -67,7 +67,7 @@ public class ExtendedShader implements AutoCloseable {
 	private GpuBuffer zeroVertices;
 	private final boolean usesRadOitPass;  // quadaFork — 반투명 두 판
 	private final int radOitRoute;  // quadaFork — 팩이 OIT 조각을 고르는 길(RadOit.ROUTE_*)
-	private final boolean knowsRadOver;  // quadaFork — 팩이 4판(맨 위 덮기)을 아는가
+	private final boolean knowsRadOver;  // quadaFork — 팩이 5판(맨 위 한 장)을 아는가
 	private final java.util.IdentityHashMap<RenderPipeline, Integer> radBlendKinds = new java.util.IdentityHashMap<>();
 
 	public ExtendedShader(IrisRenderingPipeline parent, String name, Map<PatchShaderType, String> sources, ProgramDirectives directives,
@@ -224,7 +224,7 @@ public class ExtendedShader implements AutoCloseable {
 		// quadaFork — 투과량 · 색 누적 판은 깊이를 안 쓴다
 		var vanilla = this.usesRadOitPass && net.irisshaders.iris.RadOit.noDepthWritePass()
 			? net.irisshaders.iris.RadOit.noDepthWrite(override.source()) : override.source();
-		// quadaFork — 4판을 모르는 프로그램은 이 그리기 동안 판 0
+		// quadaFork — 5판을 모르는 프로그램은 이 그리기 동안 판 0
 		int radPass = net.irisshaders.iris.RadOit.pass;
 		if (radPass == net.irisshaders.iris.RadOit.OVER) {
 			if (this.knowsRadOver) {

@@ -1096,6 +1096,17 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 		}
 	}
 
+	// quadaFork — OIT 버퍼의 쓰는 짝을 0 으로 비운다(색 누적 뒤 13 을 시스루 글 한 장으로)
+	public void radClearOitTargets(int... indices) {
+		var encoder = RenderSystem.getDevice().createCommandEncoder();
+		for (int index : indices) {
+			var target = renderTargets.get(index);
+			if (target != null) {
+				encoder.clearColorTexture(target.getTextureView(flippedAfterTranslucent.contains(index), false).texture(), new org.joml.Vector4f(0.0f));
+			}
+		}
+	}
+
 	// quadaFork — 반투명 1판(불투명 조각) 뒤 depthtex1 다시 복사
 	public void radCopyTranslucentDepth() {
 		renderTargets.copyPreTranslucentDepth();

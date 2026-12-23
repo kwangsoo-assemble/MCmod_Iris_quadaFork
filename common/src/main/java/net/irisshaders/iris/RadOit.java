@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 
 // quadaFork — 반투명 그리기 판 상태 · 팩 셰이더가 radOitPass 를 쓸 때만 돈다
 public final class RadOit {
-	// 0 한 판(원래) · 1 OIT 아닌 조각 판 · 6 깊이 범위 판 · 7 투과량 판 · 2 색 누적 판 · 3 물 · 유리 맨 앞 한 겹 · 4 맨 위 덮기(시스루 글)
+	// 0 한 판(원래) · 1 OIT 아닌 조각 판 · 6 깊이 범위 판 · 7 투과량 판 · 2 색 누적 판 · 3 물 · 유리 맨 앞 한 겹 · 5 맨 위 한 장(시스루 글)
 	public static int pass = 0;
 	private static int users = 0;
 	private static Consumer<RenderPass> third = null;
@@ -303,7 +303,7 @@ public final class RadOit {
 	}
 
 	// 세계 반투명 묶음 — 판마다 렌더 패스를 새로 연다(투과량 칸을 다음 판이 읽는다)
-	public static void worldPasses(Consumer<RenderPass> draw, Supplier<RenderPass> open, Runnable afterSolid, IntsConsumer copy) {
+	public static void worldPasses(Consumer<RenderPass> draw, Supplier<RenderPass> open, Runnable afterSolid, IntsConsumer copy, IntsConsumer clear) {
 		if (!active()) {
 			run(draw, open);
 			afterWorldPass();
@@ -341,6 +341,7 @@ public final class RadOit {
 				run(last, open);
 				afterWorldPass();
 			}
+			clear.accept(LAYER);  // 7판 칸은 다 읽었다 — 5판이 빈 장에 그린다
 			if (timing) Timing.mark(5);
 		} finally {
 			pass = 0;
@@ -359,18 +360,18 @@ public final class RadOit {
 		}
 	}
 
-	// ── 맨 위 덮기 — 바닐라가 반투명 뒤에 그리는 시스루 글(4판) ──
-	public static final int OVER = 4;
-	private static final int ACCUM = 11;  // 팩 RaD OIT 색 누적
+	// ── 맨 위 덮기 — 바닐라가 반투명 뒤에 그리는 시스루 글(5판) ──
+	public static final int OVER = 5;
+	private static final int LAYER = 13;  // 팩 RaD OIT 투과량 칸 — 색 누적 뒤에는 비워서 시스루 글 한 장으로 쓴다
 	private static final BlendMode OVER_BLEND = new BlendMode(1, 771, 1, 771);  // ONE · ONE_MINUS_SRC_ALPHA
 	private static final Map<RenderPipeline, RenderPipeline> OVER_COPIES = new IdentityHashMap<>();
 
-	// 팩 프로그램이 4판을 아는가 — 모르는 팩 · 프로그램은 판 0 으로 원래처럼 그린다
+	// 팩 프로그램이 5판을 아는가 — 모르는 팩 · 프로그램은 판 0 으로 원래처럼 그린다
 	public static boolean knowsOver(Collection<String> sources) {
-		return sources.stream().anyMatch(text -> text.contains("radOitPass == 4"));
+		return sources.stream().anyMatch(text -> text.contains("radOitPass == 5"));
 	}
 
-	// 누적 버퍼 블렌드만 다른 사본 — 파이프라인 키를 가른다
+	// 시스루 장 블렌드만 다른 사본 — 파이프라인 키를 가른다
 	public static RenderPipeline over(RenderPipeline pipeline) {
 		return OVER_COPIES.computeIfAbsent(pipeline, Over::new);
 	}
@@ -384,7 +385,7 @@ public final class RadOit {
 		}
 	}
 
-	// 출력마다의 블렌드에서 누적 버퍼 자리만 덮기로
+	// 출력마다의 블렌드에서 시스루 장 자리만 덮기로
 	public static java.util.List<BlendMode> overBlends(RenderPipeline pipeline, java.util.List<BlendMode> blends, int[] drawBuffers,
 		java.util.function.IntUnaryOperator attachment) {
 		if (!(pipeline instanceof Over)) {
@@ -393,7 +394,7 @@ public final class RadOit {
 
 		var result = new java.util.ArrayList<>(blends);
 		for (int i = 0; i < drawBuffers.length; i++) {
-			if (drawBuffers[i] == ACCUM) {
+			if (drawBuffers[i] == LAYER) {
 				result.set(attachment.applyAsInt(i), OVER_BLEND);
 			}
 		}
@@ -465,7 +466,10 @@ public final class RadOit {
 //   질의 묶음 넷을 돌려 써 네 프레임 늦은 값을 기다리지 않고 읽는다 · 눈금은 그대로(NVIDIA 1 눈금 = 1 ns) · 판 사이 복사는 앞 판 몫에 든다.
 // [맨 위 덮기] 왜: 바닐라는 시스루 글(executeSeeThrough)을 반투명 묶음 뒤에 그려 늘 맨 위에 둔다. 팩은 모아 둔 반투명을 composite 에서 colortex0 위에 얹으므로,
 //   그대로(판 0) 두면 글보다 뒤에 있는 반투명이 글을 덮는다(🙋 2026-12-23 «뒤에 보이는 파티클과 반투명 요소들이 글자를 뚫고 보이는 문제»).
-//   4판은 글을 colortex0 대신 누적 버퍼에 «덮기» 로 섞는다 — 누적 = 글 + 누적 · (1 - 글 알파) · 총 흡수량(14)에는 글 흡수량을 더한다 → 합성식은 그대로다.
-//   ⚠ 팩 blend.<프로그램>.colortex11 은 더하기(ONE ONE)로 박혀 있어 이 판의 파이프라인 사본만 블렌드를 바꾼다.
-//   4판을 모르는 팩(옛 팩 · 다른 팩)의 프로그램은 radOitPass 0 을 받는다 — 4 를 받으면 옛 팩은 글을 버린다.
+//   5판은 글을 비운 colortex13 한 장에 미리곱 «덮기» 로 모으고, 팩 합성이 반투명을 다 얹은 뒤 그 장을 덮는다.
+//   ⚠ 색 누적(11)에 바로 덮지 않는다(1.12.4.9 의 4판) — 같은 깊이에 겹친 겹(현수막 무늬)은 누적 알파가 1 을 넘고 합성이 나눠서 고르므로,
+//   나누기 전에 덮으면 겹이 많은 자리일수록 글 배경이 옅어진다(🙋 2026-12-23 «배경 뒤의 현수막 패턴에는 색이 제대로 안섞이는 것 같아»).
+//   비우는 일은 시스루 글이 없는 프레임에도 한다 — 팩은 매크로 RAD_OIT_OVER_LAYER 가 있으면 늘 그 장을 읽는다.
+//   ⚠ 팩 blend.<프로그램>.colortex13 은 더하기(ONE ONE)로 박혀 있어 이 판의 파이프라인 사본만 블렌드를 바꾼다.
+//   5판을 모르는 팩(옛 팩 · 다른 팩)의 프로그램은 radOitPass 0 을 받는다 — 5 를 받으면 옛 팩은 글을 버린다.
 // [users] 왜: radOitPass 를 선언한 셰이더가 없으면(RAD_OIT 끔 · 다른 팩) 한 판 그대로 — 그리기 수가 늘지 않는다.

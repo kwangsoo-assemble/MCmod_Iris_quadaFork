@@ -397,10 +397,10 @@ public abstract class MixinLevelRenderer {
 				.createRenderPass(() -> "Terrain", RenderPassLayouts.COLOR_DEPTH,
 					Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(),
 					Optional.empty(), Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty()),
-			irisPipeline::radCopyTranslucentDepth, irisPipeline::radCopyOitTargets);
+			irisPipeline::radCopyTranslucentDepth, irisPipeline::radCopyOitTargets, irisPipeline::radClearOitTargets);
 	}
 
-	// quadaFork — 시스루 글은 반투명 합성 위에 덮는 4판으로
+	// quadaFork — 시스루 글은 반투명 합성 위에 덮는 5판으로
 	@WrapOperation(method = MojLambdas.RENDER_MAIN_PASS, require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeSeeThrough(Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/blaze3d/pipeline/RenderTarget;)V"))
 	private void iris$radSeeThrough(LevelRenderer instance, FeatureRenderDispatcher.PreparedFrame preparedFrame,
 		com.mojang.blaze3d.pipeline.RenderTarget target, Operation<Void> original) {
