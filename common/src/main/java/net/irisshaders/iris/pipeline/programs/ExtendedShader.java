@@ -67,6 +67,7 @@ public class ExtendedShader implements AutoCloseable {
 	private GpuBuffer zeroVertices;
 	private final boolean usesRadOitPass;  // quadaFork — 반투명 두 판
 	private final int radOitRoute;  // quadaFork — 팩이 OIT 조각을 고르는 길(RadOit.ROUTE_*)
+	private final boolean knowsRadOver;  // quadaFork — 팩이 4판(맨 위 덮기)을 아는가
 	private final java.util.IdentityHashMap<RenderPipeline, Integer> radBlendKinds = new java.util.IdentityHashMap<>();
 
 	public ExtendedShader(IrisRenderingPipeline parent, String name, Map<PatchShaderType, String> sources, ProgramDirectives directives,
@@ -89,6 +90,7 @@ public class ExtendedShader implements AutoCloseable {
 		this.sources = WorldShaderTransformer.patchMatrices(filtered, shaderKey.isIntensity());
 		this.usesRadOitPass = this.sources.values().stream().anyMatch(text -> text.contains("radOitPass"));
 		this.radOitRoute = net.irisshaders.iris.RadOit.route(this.sources.values());
+		this.knowsRadOver = net.irisshaders.iris.RadOit.knowsOver(this.sources.values());
 		if (this.usesRadOitPass) {
 			net.irisshaders.iris.RadOit.addUser();
 			net.irisshaders.iris.Iris.logger.info("[RAD-OIT] two-pass program {}", name);
@@ -222,15 +224,25 @@ public class ExtendedShader implements AutoCloseable {
 		// quadaFork — 투과량 · 색 누적 판은 깊이를 안 쓴다
 		var vanilla = this.usesRadOitPass && net.irisshaders.iris.RadOit.noDepthWritePass()
 			? net.irisshaders.iris.RadOit.noDepthWrite(override.source()) : override.source();
+		// quadaFork — 4판을 모르는 프로그램은 이 그리기 동안 판 0
+		int radPass = net.irisshaders.iris.RadOit.pass;
+		if (radPass == net.irisshaders.iris.RadOit.OVER) {
+			if (this.knowsRadOver) {
+				vanilla = net.irisshaders.iris.RadOit.over(vanilla);
+			} else {
+				net.irisshaders.iris.RadOit.pass = 0;
+			}
+		}
+		var drawn = vanilla;
 		var variant = Objects.requireNonNull(this.variants.get(phase), "world shader used in wrong phase");
 		this.drawResources = resources;
 
 		try {
-			var key = new PipelineKey(vanilla, override.vertexFormats(), depthFormat);
+			var key = new PipelineKey(drawn, override.vertexFormats(), depthFormat);
 			var pipeline = variant.pipelines.computeIfAbsent(key,
-				unused -> this.prepare(variant, vanilla, override.vertexFormats(), phase, depthFormat, false));
+				unused -> this.prepare(variant, drawn, override.vertexFormats(), phase, depthFormat, false));
 			CapturedRenderingState.INSTANCE.setCurrentAlphaTest(this.alpha.reference());
-			CapturedRenderingState.INSTANCE.setBlendMode(this.blend(vanilla));
+			CapturedRenderingState.INSTANCE.setBlendMode(this.blend(drawn));
 			CommonUniforms.writeDrawUniforms(variant.uniforms);
 
 			var bindings = new LinkedHashMap<String, List<GpuBufferSlice>>();
@@ -267,6 +279,7 @@ public class ExtendedShader implements AutoCloseable {
 				context.pushConstants(pushConstants);
 			}
 		} finally {
+			net.irisshaders.iris.RadOit.pass = radPass;
 			this.drawResources = Map.of();
 			this.uniformBuffers = Map.of();
 		}
@@ -345,6 +358,9 @@ public class ExtendedShader implements AutoCloseable {
 		BlendMode blend = this.blend(vanilla);
 		var blends = this.directives == null ? outputs.remapBlends(Collections.nCopies(this.drawBuffers.length, blend)) : outputs.blends(
 			this.directives, blend);
+		if (this.directives != null) {
+			blends = net.irisshaders.iris.RadOit.overBlends(vanilla, blends, this.directives.getDrawBuffers(), outputs::attachment);
+		}
 		var targets = this.parent.getWorldTargets().getFramebuffer(phase, this.name).getColorViews();
 
 		return prepared.shader().createPipeline(

@@ -135,7 +135,7 @@ public class WorldRenderPass extends ForwardingRenderPass {
 
 	@Override
 	protected boolean skipDraw() {
-		if (net.irisshaders.iris.RadOit.pass == 0 || this.pipeline == null) {
+		if (net.irisshaders.iris.RadOit.pass == 0 || net.irisshaders.iris.RadOit.pass == net.irisshaders.iris.RadOit.OVER || this.pipeline == null) {
 			return false;
 		}
 

@@ -399,4 +399,16 @@ public abstract class MixinLevelRenderer {
 					Optional.empty(), Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty()),
 			irisPipeline::radCopyTranslucentDepth, irisPipeline::radCopyOitTargets);
 	}
+
+	// quadaFork — 시스루 글은 반투명 합성 위에 덮는 4판으로
+	@WrapOperation(method = MojLambdas.RENDER_MAIN_PASS, require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeSeeThrough(Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/blaze3d/pipeline/RenderTarget;)V"))
+	private void iris$radSeeThrough(LevelRenderer instance, FeatureRenderDispatcher.PreparedFrame preparedFrame,
+		com.mojang.blaze3d.pipeline.RenderTarget target, Operation<Void> original) {
+		if (!(pipeline instanceof IrisRenderingPipeline)) {
+			original.call(instance, preparedFrame, target);
+			return;
+		}
+
+		net.irisshaders.iris.RadOit.overPass(() -> original.call(instance, preparedFrame, target));
+	}
 }
