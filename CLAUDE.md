@@ -7,7 +7,7 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 - 판: `기본버전.N+mc26.4` — `gradle.properties` `quada_fork_version` 넷째 자리를 jar 코드가 바뀔 때마다 올린다(하네스 저장소 규칙 «기본버전.N» · 옛 꼬리 `-rad.N` · rad.5 = 5)
 - 배포: 26.4 기본 프로필 `mods/` 에만(부계는 원작 Iris) · 옛 jar 는 하네스 `projects/_shared/rollback/` 로
 - 원격: `origin` = 우리 저장소(원작 이력 없이 — 첫 커밋 = 원작 `4f8a33f` 의 파일 그대로) · `upstream` = `IrisShaders/Iris`
-- 원작 기준: **`4f8a33f`**(가지 `26.4`) — 원작을 받을 때 `git fetch upstream` → `git diff <원작 기준> upstream/26.4 | git apply -3` → 커밋 «원작 받기 <옛> → <새>» → 이 줄의 원작 기준을 새 해시로(이력이 이어지지 않아 merge 는 쓰지 않는다)
+- 원작 기준: **`82c5f0a`**(가지 `26.4`) — 원작을 받을 때 `git fetch upstream` → `git diff <원작 기준> upstream/26.4 | git apply -3` → 커밋 «원작 받기 <옛> → <새>» → 이 줄의 원작 기준을 새 해시로(이력이 이어지지 않아 merge 는 쓰지 않는다)
 
 ## 고친 자리
 
