@@ -13,7 +13,7 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 
 | 자리 | 무엇 |
 |---|---|
-| `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3 · 5 시스루 글 한 장 · 8 입자 한 판) · 8판 고르기(`takesOne` — 한 프레임에 한 모드만)와 전용 셰이더 글(`oneSources`) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 · 판 사이 고리(`addWorldPassHook` · 판 패스를 닫은 직후 · 버퍼 넘기기 앞) |
+| `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3 · 5 시스루 글 한 장 · 8 입자 한 판) · 8판 고르기(`takesOne` — 먼 것부터 그리는 모드만 `SORTED_MODS` · 한 프레임에 한 모드만)와 전용 셰이더 글(`oneSources`) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 · 판 사이 고리(`addWorldPassHook` · 판 패스를 닫은 직후 · 버퍼 넘기기 앞) |
 | `mixin/MixinLevelRenderer` | 반투명 묶음을 판마다 다시 그림 · 손 반투명 1 · 2판 · 지형 반투명 3판 · 시스루 글 5판(`executeSeeThrough`) |
 | `pipeline/IrisRenderingPipeline` | 판 사이 버퍼 짝 넘기기 · 8판이 빌린 11 · 13 을 24 · 25 로 옮기기(`radMoveOitTarget`) · 1판 뒤 `depthtex1` 다시 복사 |
 | `pipeline/WorldRenderPass` · `backend/ForwardingRenderPass` | 그리기 건너뛰기(`skipDraw`) |

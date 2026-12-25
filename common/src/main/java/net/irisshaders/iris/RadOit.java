@@ -394,6 +394,13 @@ public final class RadOit {
 	private static boolean oneSeen = false;  // 이번 프레임 1판에서 고른 그리기가 있었나
 	private static String oneOwner = null;  // 이번 프레임 8판을 쓰는 모드 — 먼저 그린 쪽 하나
 
+	private static final java.util.Set<String> SORTED_MODS = new java.util.concurrent.CopyOnWriteArraySet<>(java.util.Set.of("shaderfx"));
+
+	// 입자를 먼 것부터 그리는 모드 — 이 모드의 파이프라인만 8판을 탄다(다른 모드는 정렬을 갖춘 뒤 반사로 알린다)
+	public static void addSortedMod(String namespace) {
+		SORTED_MODS.add(namespace);
+	}
+
 	// 팩 프로그램이 8판을 아는가
 	public static boolean knowsOne(Collection<String> sources) {
 		return sources.stream().anyMatch(text -> text.contains("radOitPass == 8"));
@@ -409,6 +416,9 @@ public final class RadOit {
 			return false;
 		}
 		String owner = pipeline.getLocation().getNamespace();
+		if (!SORTED_MODS.contains(owner)) {
+			return false;
+		}
 		if (pass == 1 && oneOwner == null) {
 			oneOwner = owner;
 			oneSeen = true;
@@ -563,9 +573,10 @@ public final class RadOit {
 //   (입자 앞 유리 · 물은 7판이 남긴 앞 겹 · 입자 뒤 유리 · 물은 8판이 남긴 덮임과 깊이 범위).
 //   셰이더는 판 번호를 8 로 굳힌 사본을 쓴다 — 나머지 판의 코드가 사라져 Kila 연기 32 장이 21.5 → 16.6 ms(1080p).
 //   가산(불씨 · 빛)은 8판에 넣지 않는다 — 모드가 늘 알파 묶음 뒤에 그려 연기 뒤 불씨가 연기 위로 나온다 · 2판에서는 입자 덮임 × 깊이로 가려진다.
-//   한 프레임에 한 모드만 — 앞뒤는 모드 안에서만 맞춰져 있어, 둘을 한 장에 덮으면 늦게 그리는 쪽(QuadaParticles)의 먼 안개가 ShaderFX 의 가까운 연기 위로 나온다.
+//   한 프레임에 한 모드만 — 앞뒤는 모드 안에서만 맞춰져 있어, 둘을 한 장에 덮으면 늦게 그리는 쪽의 먼 입자가 앞 모드의 가까운 입자 위로 나온다.
 //   먼저 그린 쪽이 8판을 쓰고 나머지는 옛 길로 가서 2판에서 앞뒤가 맞는다 · 혼자 나오면 그 모드가 8판을 쓴다.
-//   모드 이름을 정해 두지 않는다 — 팩 입자 프로그램 · 섞기 · 깊이 안 씀 셋으로 고르니 ShaderFX · QuadaParticles 가 같이 걸린다 · 바닐라 반투명 파티클은 깊이를 써서 옛 길.
+//   ⚠ 먼 것부터 그리는 모드만(SORTED_MODS) — 8판은 그린 차례대로 덮는다. QuadaParticles 는 카메라 거리로 정렬하지 않아 그늘진 먼 안개가 밝은 앞 안개 위로 나왔다(1.12.4.12 의 결함).
+//   그 모드가 정렬을 갖추면 addSortedMod 로 알린다 · 바닐라 반투명 파티클은 깊이를 써서 어차피 옛 길.
 //   ⚠ 손 판(handPasses)과 고리 안에서는 8판이 없다 — oneOpen 이 꺼져 있어야 한다(켜져 있으면 그 입자가 어느 판에도 안 그려진다).
 //   ⚠ 색 버퍼를 새로 붙이지 않는다 — 입자 셰이더가 여덟 장에 쓰면 NVIDIA 드라이버(621.47)가 뒤쪽 재최적화 중 죽는다
 //   (nvgpucomp64.dll · Kila 연기 32 장 · 다시 읽고 11 ~ 16초 · 8판을 안 돌려도 · 일곱 장은 멀쩡). 그래서 11 · 13 을 빌려 그리고 24 · 25 로 옮긴다.
