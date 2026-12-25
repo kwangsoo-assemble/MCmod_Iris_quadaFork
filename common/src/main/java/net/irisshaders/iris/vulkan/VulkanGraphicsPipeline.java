@@ -207,7 +207,7 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 
 				for (int i = 0; i < blends.size(); i++) {
 					boolean writes = outputFormats[i] != VK10.VK_FORMAT_UNDEFINED && (writtenAttachments == null || writtenAttachments.get(
-						i));
+						i)) && !net.irisshaders.iris.gl.blending.BlendMode.KEEP.equals(blends.get(i));  // quadaFork — 안 쓰는 버퍼
 					int writeMask = PipelineState.colorMask(state, writes);
 					var mode = writeMask != 0 && !INTEGER_COLOR_FORMATS.contains(outputFormats[i]) ? blends.get(i) : null;
 

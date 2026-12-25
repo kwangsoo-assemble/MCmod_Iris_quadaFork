@@ -397,7 +397,8 @@ public abstract class MixinLevelRenderer {
 				.createRenderPass(() -> "Terrain", RenderPassLayouts.COLOR_DEPTH,
 					Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(),
 					Optional.empty(), Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty()),
-			irisPipeline::radCopyTranslucentDepth, irisPipeline::radCopyOitTargets, irisPipeline::radClearOitTargets);
+			irisPipeline::radCopyTranslucentDepth, irisPipeline::radCopyOitTargets, irisPipeline::radClearOitTargets,
+			irisPipeline::radMoveOitTarget);
 	}
 
 	// quadaFork — 시스루 글은 반투명 합성 위에 덮는 5판으로

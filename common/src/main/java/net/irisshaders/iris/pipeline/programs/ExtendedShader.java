@@ -68,6 +68,7 @@ public class ExtendedShader implements AutoCloseable {
 	private final boolean usesRadOitPass;  // quadaFork — 반투명 두 판
 	private final int radOitRoute;  // quadaFork — 팩이 OIT 조각을 고르는 길(RadOit.ROUTE_*)
 	private final boolean knowsRadOver;  // quadaFork — 팩이 5판(맨 위 한 장)을 아는가
+	private final boolean knowsRadOne;  // quadaFork — 팩이 8판(입자 한 판)을 아는가
 	private final java.util.IdentityHashMap<RenderPipeline, Integer> radBlendKinds = new java.util.IdentityHashMap<>();
 
 	public ExtendedShader(IrisRenderingPipeline parent, String name, Map<PatchShaderType, String> sources, ProgramDirectives directives,
@@ -91,9 +92,11 @@ public class ExtendedShader implements AutoCloseable {
 		this.usesRadOitPass = this.sources.values().stream().anyMatch(text -> text.contains("radOitPass"));
 		this.radOitRoute = net.irisshaders.iris.RadOit.route(this.sources.values());
 		this.knowsRadOver = net.irisshaders.iris.RadOit.knowsOver(this.sources.values());
+		this.knowsRadOne = net.irisshaders.iris.RadOit.knowsOne(this.sources.values());
 		if (this.usesRadOitPass) {
 			net.irisshaders.iris.RadOit.addUser();
-			net.irisshaders.iris.Iris.logger.info("[RAD-OIT] two-pass program {}", name);
+			net.irisshaders.iris.Iris.logger.info("[RAD-OIT] two-pass program {}{}", name,
+				this.knowsRadOne && this.radOitRoute == net.irisshaders.iris.RadOit.ROUTE_VFX ? " · 입자 한 판" : "");
 		}
 
 		var layout = VulkanShaderPatcher.discover(this.sources).layout();
@@ -190,6 +193,11 @@ public class ExtendedShader implements AutoCloseable {
 		return this.radOitRoute;
 	}
 
+	// quadaFork — 이 그리기를 8판 한 번으로 보내는가
+	public boolean takesRadOne(RenderPipeline vanilla, int kind) {
+		return net.irisshaders.iris.RadOit.takesOne(this.knowsRadOne, this.radOitRoute, kind, vanilla);
+	}
+
 	// quadaFork — 팩 blendFunc 와 같은 값(blend(vanilla))의 갈래 · 그리기마다 부르니 파이프라인마다 한 번만 셈
 	public int radBlendKind(RenderPipeline vanilla) {
 		return this.radBlendKinds.computeIfAbsent(vanilla, v -> net.irisshaders.iris.RadOit.blendKind(this.blend(v)));
@@ -232,6 +240,8 @@ public class ExtendedShader implements AutoCloseable {
 			} else {
 				net.irisshaders.iris.RadOit.pass = 0;
 			}
+		} else if (radPass == net.irisshaders.iris.RadOit.ONE) {
+			vanilla = net.irisshaders.iris.RadOit.one(vanilla);
 		}
 		var drawn = vanilla;
 		var variant = Objects.requireNonNull(this.variants.get(phase), "world shader used in wrong phase");
@@ -324,7 +334,11 @@ public class ExtendedShader implements AutoCloseable {
 	}
 
 	private PreparedShader prepareShader(Variant variant, WorldRenderTargets.Phase phase, Map<PatchShaderType, String> inputs) {
-		return variant.shaders.computeIfAbsent(inputs.get(PatchShaderType.VERTEX), unused -> {
+		return this.prepareShader(variant, phase, inputs, inputs.get(PatchShaderType.VERTEX));
+	}
+
+	private PreparedShader prepareShader(Variant variant, WorldRenderTargets.Phase phase, Map<PatchShaderType, String> inputs, String key) {
+		return variant.shaders.computeIfAbsent(key, unused -> {
 			var outputs = this.parent.getWorldTargets().getAttachmentPlan(phase, this.name).program(this.name);
 			var patched = TransformPatcher.patchProgram(this.name, inputs, variant.samplers, variant.uniforms,
 				GraphicsBackend.isOpenGL() ? outputs.withoutRemapping() : outputs);
@@ -338,7 +352,10 @@ public class ExtendedShader implements AutoCloseable {
 
 	private GraphicsPipeline prepare(Variant variant, RenderPipeline vanilla, List<VertexFormat> formats, WorldRenderTargets.Phase phase,
 		GpuFormat depthFormat, boolean background) {
-		var prepared = this.prepareShader(variant, phase, this.inputSources(formats));
+		var inputs = this.inputSources(formats);
+		var prepared = net.irisshaders.iris.RadOit.isOne(vanilla)  // quadaFork — 8판 전용 셰이더
+			? this.prepareShader(variant, phase, net.irisshaders.iris.RadOit.oneSources(inputs), inputs.get(PatchShaderType.VERTEX) + "\n// 8")
+			: this.prepareShader(variant, phase, inputs);
 		var attributes = prepared.attributes(formats);
 		int fallbackBinding = WorldShaderTransformer.fallbackVertexBinding(formats);
 		boolean needsFallback = attributes.stream().anyMatch(attribute -> attribute.binding() == fallbackBinding);
@@ -359,7 +376,7 @@ public class ExtendedShader implements AutoCloseable {
 		var blends = this.directives == null ? outputs.remapBlends(Collections.nCopies(this.drawBuffers.length, blend)) : outputs.blends(
 			this.directives, blend);
 		if (this.directives != null) {
-			blends = net.irisshaders.iris.RadOit.overBlends(vanilla, blends, this.directives.getDrawBuffers(), outputs::attachment);
+			blends = net.irisshaders.iris.RadOit.passBlends(vanilla, blends, this.directives.getDrawBuffers(), outputs::attachment);
 		}
 		var targets = this.parent.getWorldTargets().getFramebuffer(phase, this.name).getColorViews();
 

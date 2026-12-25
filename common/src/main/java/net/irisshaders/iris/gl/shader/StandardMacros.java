@@ -72,6 +72,7 @@ public class StandardMacros {
 		define(standardDefines, "IRIS_HAS_TRANSLUCENCY_SORTING");
 		define(standardDefines, "IRIS_INLINE_GLINT");
 		define(standardDefines, "RAD_OIT_OVER_LAYER");  // quadaFork — 시스루 글을 colortex13 한 장에 모은다(RadOit 5판)
+		define(standardDefines, "RAD_OIT_ONE_PASS");  // quadaFork — 입자를 한 번만 그리는 8판이 있다(RadOit)
 		define(standardDefines, "IRIS_TAG_SUPPORT", "2");
 
 

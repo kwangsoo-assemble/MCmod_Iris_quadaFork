@@ -10,6 +10,8 @@ import com.google.common.collect.ImmutableSet;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.GpuQueryPool;
 import net.irisshaders.iris.gl.blending.BlendMode;
+import net.irisshaders.iris.gl.blending.BlendModeFunction;
+import net.irisshaders.iris.pipeline.transform.PatchShaderType;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -20,7 +22,7 @@ import java.util.function.Supplier;
 
 // quadaFork — 반투명 그리기 판 상태 · 팩 셰이더가 radOitPass 를 쓸 때만 돈다
 public final class RadOit {
-	// 0 한 판(원래) · 1 OIT 아닌 조각 판 · 6 깊이 범위 판 · 7 투과량 판 · 2 색 누적 판 · 3 물 · 유리 맨 앞 한 겹 · 5 맨 위 한 장(시스루 글)
+	// 0 한 판(원래) · 1 OIT 아닌 조각 판 · 6 깊이 범위 판 · 7 투과량 판 · 2 색 누적 판 · 3 물 · 유리 맨 앞 한 겹 · 5 맨 위 한 장(시스루 글) · 8 입자 한 판
 	public static int pass = 0;
 	private static int users = 0;
 	private static Consumer<RenderPass> third = null;
@@ -109,7 +111,7 @@ public final class RadOit {
 
 	// 그리기 수 — 재는 칸이 켜졌을 때만 · 돌려준 값 그대로 돌려준다
 	public static boolean count(boolean skipped, int kind) {
-		if (timing) Timing.draw(inHand ? (pass == 1 ? 5 : 6) : slot(pass), kind, skipped);
+		if (timing) Timing.draw(inHand ? (pass == 1 ? 6 : 7) : slot(pass), kind, skipped);
 		return skipped;
 	}
 
@@ -118,22 +120,23 @@ public final class RadOit {
 			case 1 -> 0;
 			case 6 -> 1;
 			case 7 -> 2;
-			case 2 -> 3;
-			default -> 4;
+			case ONE -> 3;
+			case 2 -> 4;
+			default -> 5;
 		};
 	}
 
 	// 판별 GPU 시간 — 타임스탬프 질의 묶음 넷을 돌려 쓴다(값은 몇 프레임 늦게 · 기다리지 않는다)
 	private static final class Timing {
-		static final int RING = 4, MARKS = 8;
-		static final String[] SLOTS = {"1", "6", "7", "2", "3", "손1", "손2"};
+		static final int RING = 4, WORLD = 6, MARKS = WORLD + 3;  // 판 여섯 · 경계 일곱 · 손 둘
+		static final String[] SLOTS = {"1", "6", "7", "8", "2", "3", "손1", "손2"};
 		static GpuQueryPool[] pools;
 		static final boolean[][] written = new boolean[RING][MARKS];
 		static int frame = -1;
-		static final long[] gpu = new long[6];
+		static final long[] gpu = new long[WORLD + 1];
 		static int worldFrames, handFrames;
-		static final long[][] drawn = new long[7][5];
-		static final long[][] skipped = new long[7][5];
+		static final long[][] drawn = new long[SLOTS.length][5];
+		static final long[][] skipped = new long[SLOTS.length][5];
 		static long since = System.nanoTime();
 		static boolean failed = false;
 
@@ -186,12 +189,12 @@ public final class RadOit {
 				var w = written[Math.floorMod(frame, RING)];
 				try {
 					var v = pool.getValues(0, MARKS);
-					if (w[0] && w[5] && present(v, 0, 5)) {
-						for (int i = 0; i < 5; i++) gpu[i] += v[i + 1].getAsLong() - v[i].getAsLong();
+					if (w[0] && w[WORLD] && present(v, 0, WORLD)) {
+						for (int i = 0; i < WORLD; i++) gpu[i] += v[i + 1].getAsLong() - v[i].getAsLong();
 						worldFrames++;
 					}
-					if (w[6] && w[7] && present(v, 6, 7)) {
-						gpu[5] += v[7].getAsLong() - v[6].getAsLong();
+					if (w[WORLD + 1] && w[WORLD + 2] && present(v, WORLD + 1, WORLD + 2)) {
+						gpu[WORLD] += v[WORLD + 2].getAsLong() - v[WORLD + 1].getAsLong();
 						handFrames++;
 					}
 				} catch (RuntimeException e) {
@@ -218,16 +221,16 @@ public final class RadOit {
 			} else {
 				double total = 0;
 				out.append(" · GPU ms/프레임");
-				for (int i = 0; i < 5; i++) {
+				for (int i = 0; i < WORLD; i++) {
 					double ms = worldFrames == 0 ? 0 : gpu[i] / 1e6 / worldFrames;
 					total += ms;
 					out.append(String.format(" %s판 %.3f", SLOTS[i], ms));
 				}
-				out.append(String.format(" · 합 %.3f · 손 %.3f(%d프레임)", total, handFrames == 0 ? 0 : gpu[5] / 1e6 / handFrames, handFrames));
+				out.append(String.format(" · 합 %.3f · 손 %.3f(%d프레임)", total, handFrames == 0 ? 0 : gpu[WORLD] / 1e6 / handFrames, handFrames));
 			}
 			out.append(String.format(" · 건너뛰기 %s", skip ? "켬" : "끔"));
 			int frames = Math.max(worldFrames, 1);
-			for (int s = 0; s < 7; s++) {
+			for (int s = 0; s < SLOTS.length; s++) {
 				out.append(" | ").append(SLOTS[s]).append("판 그리기/프레임");
 				for (int k = 0; k < 5; k++) {
 					if (drawn[s][k] + skipped[s][k] == 0) continue;
@@ -303,7 +306,7 @@ public final class RadOit {
 	}
 
 	// 세계 반투명 묶음 — 판마다 렌더 패스를 새로 연다(투과량 칸을 다음 판이 읽는다)
-	public static void worldPasses(Consumer<RenderPass> draw, Supplier<RenderPass> open, Runnable afterSolid, IntsConsumer copy, IntsConsumer clear) {
+	public static void worldPasses(Consumer<RenderPass> draw, Supplier<RenderPass> open, Runnable afterSolid, IntsConsumer copy, IntsConsumer clear, MoveConsumer move) {
 		if (!active()) {
 			run(draw, open);
 			afterWorldPass();
@@ -315,37 +318,49 @@ public final class RadOit {
 				Timing.beginFrame();
 				Timing.mark(0);
 			}
-			pass = 1;
-			run(draw, open);
-			afterWorldPass();
+			oneSeen = false;
+			oneOwner = null;
+			worldPass(1, draw, open);
 			afterSolid.run();
 			if (timing) Timing.mark(1);
-			pass = 6;
-			run(draw, open);
-			afterWorldPass();
+			worldPass(6, draw, open);
 			copy.accept(RANGE);
 			if (timing) Timing.mark(2);
-			pass = 7;
-			run(draw, open);
-			afterWorldPass();
+			worldPass(7, draw, open);
 			copy.accept(BINS);
 			if (timing) Timing.mark(3);
-			pass = 2;
-			run(draw, open);
-			afterWorldPass();
+			if (oneSeen) {
+				clear.accept(ONE_RANGE);  // 7판 칸은 반대 짝에 복사해 두었다
+				worldPass(ONE, draw, open);
+				move.accept(ONE_COLOR, VFX_COLOR);
+				move.accept(ONE_RANGE, VFX_RANGE);
+				clear.accept(ONE_COLOR);  // 2판이 빈 장에 더한다
+			}
 			if (timing) Timing.mark(4);
+			worldPass(2, draw, open);
+			if (timing) Timing.mark(5);
 			if (third != null) {
 				var last = third;
 				third = null;
-				pass = 3;
-				run(last, open);
-				afterWorldPass();
+				worldPass(3, last, open);
 			}
 			clear.accept(LAYER);  // 7판 칸은 다 읽었다 — 5판이 빈 장에 그린다
-			if (timing) Timing.mark(5);
+			if (timing) Timing.mark(6);
 		} finally {
 			pass = 0;
+			oneOpen = false;
 			third = null;
+		}
+	}
+
+	// ⚠ 판 사이 고리(포털)는 스스로 그린다 — 그동안은 한 판으로 고르지 않고, 8판에서는 부르지 않는다
+	private static void worldPass(int next, Consumer<RenderPass> draw, Supplier<RenderPass> open) {
+		pass = next;
+		oneOpen = true;
+		run(draw, open);
+		oneOpen = false;
+		if (next != ONE) {
+			afterWorldPass();
 		}
 	}
 
@@ -354,9 +369,74 @@ public final class RadOit {
 		void accept(int... indices);
 	}
 
+	@FunctionalInterface
+	public interface MoveConsumer {
+		void accept(int from, int to);
+	}
+
 	private static void run(Consumer<RenderPass> draw, Supplier<RenderPass> open) {
 		try (var renderPass = open.get()) {
 			draw.accept(renderPass);
+		}
+	}
+
+	// ── 입자 한 판(8판) — 1 · 6 · 7 · 2판에서 빼고 7판 뒤에 한 번만 그린다 ──
+	public static final int ONE = 8;
+	private static final int ONE_COLOR = 11;  // 빌려 쓰는 자리 — 색 누적(2판 전까지 빈다) · 입자 색 · 덮임(미리곱 덮기)
+	private static final int ONE_RANGE = 13;  // 빌려 쓰는 자리 — 투과량 칸(7판 뒤 복사해 두었다) · 입자 깊이 범위(1 / 가까운, 먼 · RAD_MAX)
+	private static final int VFX_COLOR = 24;  // 팩 버퍼 — 8판 뒤 옮겨 둔 입자 색
+	private static final int VFX_RANGE = 25;  // 팩 버퍼 — 8판 뒤 옮겨 둔 입자 깊이 범위
+	private static final BlendMode MAX_BLEND = new BlendMode(BlendModeFunction.RAD_MAX_ID, BlendModeFunction.RAD_MAX_ID,
+		BlendModeFunction.RAD_MAX_ID, BlendModeFunction.RAD_MAX_ID);
+	private static final int DISTORT = 10;  // 팩 버퍼 — ShaderFX 화면 왜곡
+	private static final Map<RenderPipeline, RenderPipeline> ONE_COPIES = new IdentityHashMap<>();
+	private static boolean oneOpen = false;  // 세계 판 안(손 · 고리 밖)
+	private static boolean oneSeen = false;  // 이번 프레임 1판에서 고른 그리기가 있었나
+	private static String oneOwner = null;  // 이번 프레임 8판을 쓰는 모드 — 먼저 그린 쪽 하나
+
+	// 팩 프로그램이 8판을 아는가
+	public static boolean knowsOne(Collection<String> sources) {
+		return sources.stream().anyMatch(text -> text.contains("radOitPass == 8"));
+	}
+
+	// 이 그리기를 한 판으로 보내는가 — 깊이를 쓰는 것은 1판 깊이를 남이 읽으니 옛 길 · 가산은 원래 2판 한 번뿐이라 옛 길
+	public static boolean takesOne(boolean knows, int route, int kind, RenderPipeline pipeline) {
+		if (!oneOpen || !knows || route != ROUTE_VFX || kind != ALPHA && kind != PREMUL) {
+			return false;
+		}
+		var depth = pipeline.getDepthStencilState();
+		if (depth != null && depth.writeDepth()) {
+			return false;
+		}
+		String owner = pipeline.getLocation().getNamespace();
+		if (pass == 1 && oneOwner == null) {
+			oneOwner = owner;
+			oneSeen = true;
+		}
+		return owner.equals(oneOwner);
+	}
+
+	public static boolean isOne(RenderPipeline pipeline) {
+		return pipeline instanceof One;
+	}
+
+	// 8판 전용 셰이더 글 — 판 번호를 상수로 굳혀 다른 판 코드가 컴파일에서 사라진다 · ⚠ 선언은 남긴다(유니폼 자리가 안 바뀌게)
+	public static Map<PatchShaderType, String> oneSources(Map<PatchShaderType, String> sources) {
+		var result = new java.util.EnumMap<>(sources);
+		result.replaceAll((stage, text) -> text.replaceAll("(?<!uniform int )\\bradOitPass\\b", "8"));
+		return result;
+	}
+
+	public static RenderPipeline one(RenderPipeline pipeline) {
+		return ONE_COPIES.computeIfAbsent(pipeline, One::new);
+	}
+
+	private static final class One extends RenderPipeline {
+		private One(RenderPipeline source) {
+			super(source.getLocation(), source.getShaders(), source.getShaderDefines(), source.getBindGroupLayouts(),
+				source.getColorTargetStates().toArray(new ColorTargetState[0]), source.getDepthStencilState(),
+				source.getPolygonMode(), source.isCull(), source.getVertexFormatBindings().toArray(new VertexFormat[0]),
+				source.getPrimitiveTopology(), source.pushConstantSize());
 		}
 	}
 
@@ -385,16 +465,22 @@ public final class RadOit {
 		}
 	}
 
-	// 출력마다의 블렌드에서 시스루 장 자리만 덮기로
-	public static java.util.List<BlendMode> overBlends(RenderPipeline pipeline, java.util.List<BlendMode> blends, int[] drawBuffers,
+	// 출력마다의 블렌드 — 5판은 시스루 장 자리만 덮기로 · 8판은 빌린 두 자리만 바꾸고 안 쓰는 버퍼를 끈다
+	public static java.util.List<BlendMode> passBlends(RenderPipeline pipeline, java.util.List<BlendMode> blends, int[] drawBuffers,
 		java.util.function.IntUnaryOperator attachment) {
-		if (!(pipeline instanceof Over)) {
+		boolean one = pipeline instanceof One;
+		if (!one && !(pipeline instanceof Over)) {
 			return blends;
 		}
 
 		var result = new java.util.ArrayList<>(blends);
 		for (int i = 0; i < drawBuffers.length; i++) {
-			if (drawBuffers[i] == LAYER) {
+			int buffer = drawBuffers[i];
+			if (one) {
+				if (buffer != DISTORT) {
+					result.set(attachment.applyAsInt(i), buffer == ONE_COLOR ? OVER_BLEND : buffer == ONE_RANGE ? MAX_BLEND : BlendMode.KEEP);
+				}
+			} else if (buffer == LAYER) {
 				result.set(attachment.applyAsInt(i), OVER_BLEND);
 			}
 		}
@@ -472,4 +558,17 @@ public final class RadOit {
 //   비우는 일은 시스루 글이 없는 프레임에도 한다 — 팩은 매크로 RAD_OIT_OVER_LAYER 가 있으면 늘 그 장을 읽는다.
 //   ⚠ 팩 blend.<프로그램>.colortex13 은 더하기(ONE ONE)로 박혀 있어 이 판의 파이프라인 사본만 블렌드를 바꾼다.
 //   5판을 모르는 팩(옛 팩 · 다른 팩)의 프로그램은 radOitPass 0 을 받는다 — 5 를 받으면 옛 팩은 글을 버린다.
+// [입자 한 판] 왜: 연기처럼 큰 입자가 겹치면 1 · 6 · 7 · 2판이 화면을 겹 수만큼 네 번 칠한다 — 1080p 에서 부드러운 연기 32 장 36.5 ms · 한 판이면 4 ms.
+//   입자는 모드가 이미 먼 것부터 그리니 8판에서 미리곱 «덮기» 한 번이면 입자끼리의 앞뒤가 맞고, 다른 반투명과의 앞뒤는 팩이 맞춘다
+//   (입자 앞 유리 · 물은 7판이 남긴 앞 겹 · 입자 뒤 유리 · 물은 8판이 남긴 덮임과 깊이 범위).
+//   셰이더는 판 번호를 8 로 굳힌 사본을 쓴다 — 나머지 판의 코드가 사라져 Kila 연기 32 장이 21.5 → 16.6 ms(1080p).
+//   가산(불씨 · 빛)은 8판에 넣지 않는다 — 모드가 늘 알파 묶음 뒤에 그려 연기 뒤 불씨가 연기 위로 나온다 · 2판에서는 입자 덮임 × 깊이로 가려진다.
+//   한 프레임에 한 모드만 — 앞뒤는 모드 안에서만 맞춰져 있어, 둘을 한 장에 덮으면 늦게 그리는 쪽(QuadaParticles)의 먼 안개가 ShaderFX 의 가까운 연기 위로 나온다.
+//   먼저 그린 쪽이 8판을 쓰고 나머지는 옛 길로 가서 2판에서 앞뒤가 맞는다 · 혼자 나오면 그 모드가 8판을 쓴다.
+//   모드 이름을 정해 두지 않는다 — 팩 입자 프로그램 · 섞기 · 깊이 안 씀 셋으로 고르니 ShaderFX · QuadaParticles 가 같이 걸린다 · 바닐라 반투명 파티클은 깊이를 써서 옛 길.
+//   ⚠ 손 판(handPasses)과 고리 안에서는 8판이 없다 — oneOpen 이 꺼져 있어야 한다(켜져 있으면 그 입자가 어느 판에도 안 그려진다).
+//   ⚠ 색 버퍼를 새로 붙이지 않는다 — 입자 셰이더가 여덟 장에 쓰면 NVIDIA 드라이버(621.47)가 뒤쪽 재최적화 중 죽는다
+//   (nvgpucomp64.dll · Kila 연기 32 장 · 다시 읽고 11 ~ 16초 · 8판을 안 돌려도 · 일곱 장은 멀쩡). 그래서 11 · 13 을 빌려 그리고 24 · 25 로 옮긴다.
+//   ⚠ 안 쓰는 버퍼는 BlendMode.KEEP 으로 쓰기를 끈다 — 32비트 실수 버퍼(12)에 섞는 것만으로 4 ms 넘게 든다.
+//   설계: 하네스 projects/shader_fx/design/연기_한판/brief.md
 // [users] 왜: radOitPass 를 선언한 셰이더가 없으면(RAD_OIT 끔 · 다른 팩) 한 판 그대로 — 그리기 수가 늘지 않는다.

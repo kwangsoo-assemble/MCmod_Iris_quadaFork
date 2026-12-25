@@ -1096,6 +1096,19 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 		}
 	}
 
+	// quadaFork — 쓴 짝을 다른 번호 버퍼로 옮겨 적는다(8판이 빌려 쓴 자리 → 입자 버퍼) · 받는 쪽은 아무도 그리지 않아 읽는 짝이 하나다
+	public void radMoveOitTarget(int from, int to) {
+		var source = renderTargets.get(from);
+		var target = renderTargets.get(to);
+		if (source == null || target == null) {
+			return;
+		}
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+			source.getTextureView(flippedAfterTranslucent.contains(from), false).texture(),
+			target.getTextureView(flippedAfterTranslucent.contains(to), false).texture(),
+			0, 0, 0, 0, 0, target.getWidth(), target.getHeight());
+	}
+
 	// quadaFork — OIT 버퍼의 쓰는 짝을 0 으로 비운다(색 누적 뒤 13 을 시스루 글 한 장으로)
 	public void radClearOitTargets(int... indices) {
 		var encoder = RenderSystem.getDevice().createCommandEncoder();

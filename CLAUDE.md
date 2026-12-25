@@ -13,12 +13,12 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 
 | 자리 | 무엇 |
 |---|---|
-| `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3 · 5 시스루 글 한 장) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 · 판 사이 고리(`addWorldPassHook` · 판 패스를 닫은 직후 · 버퍼 넘기기 앞) |
+| `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3 · 5 시스루 글 한 장 · 8 입자 한 판) · 8판 고르기(`takesOne` — 한 프레임에 한 모드만)와 전용 셰이더 글(`oneSources`) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 · 판 사이 고리(`addWorldPassHook` · 판 패스를 닫은 직후 · 버퍼 넘기기 앞) |
 | `mixin/MixinLevelRenderer` | 반투명 묶음을 판마다 다시 그림 · 손 반투명 1 · 2판 · 지형 반투명 3판 · 시스루 글 5판(`executeSeeThrough`) |
-| `pipeline/IrisRenderingPipeline` | 판 사이 버퍼 짝 넘기기 · 1판 뒤 `depthtex1` 다시 복사 |
+| `pipeline/IrisRenderingPipeline` | 판 사이 버퍼 짝 넘기기 · 8판이 빌린 11 · 13 을 24 · 25 로 옮기기(`radMoveOitTarget`) · 1판 뒤 `depthtex1` 다시 복사 |
 | `pipeline/WorldRenderPass` · `backend/ForwardingRenderPass` | 그리기 건너뛰기(`skipDraw`) |
 | `pipeline/programs/ExtendedShader` | 프로그램이 `radOitPass` 를 쓰는지 · 조각 고르는 길(`radOitRoute`) · 투과량 · 색 판 깊이 끔 · 5판 시스루 장(colortex13) 블렌드 덮기 · 5판을 모르는 프로그램은 판 0 |
-| `gl/blending/BlendMode` · `BlendModeFunction` · `opengl/GlPipelineState` · `vulkan/VulkanGraphicsPipeline` | 블렌드 `RAD_MAX`(식 MAX · 계수 ONE ONE) |
+| `gl/blending/BlendMode` · `BlendModeFunction` · `opengl/GlPipelineState` · `vulkan/VulkanGraphicsPipeline` | 블렌드 `RAD_MAX`(식 MAX · 계수 ONE ONE) · `KEEP`(그 버퍼에 쓰지 않음) |
 | `shaderpack/properties/ShaderProperties` · `PackDirectives` | 팩 키 `rad.oitSkip` · `rad.oitTiming` |
 | `uniforms/CommonUniforms` | 유니폼 `radOitPass` |
 | `RadStencil.java`(새) · `vulkan/VulkanGraphicsPipeline` · `vulkan/VulkanRenderPassCache` | 스텐실 — 팩 파이프라인이 바닐라 파이프라인의 스텐실을 따른다(패스 깊이에 스텐실 면이 있을 때만) · 그 패스는 스텐실을 남긴다 · 조각 라이브러리 열쇠에 스텐실 칸 |
@@ -29,4 +29,6 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 - `RadOit.addWorldPassHook(IntConsumer)` — ShaderFX 가 반사로 등록한다(셰이더 켬 포털 안 · 밖을 판마다) · 이름 · 인자를 바꾸지 않는다
 - `RadStencil.supported()` — ShaderFX 가 반사로 찾는다(셰이더 켬 스텐실 포털 · 없으면 셰이더 끔 모습) · 클래스 · 함수 이름을 바꾸지 않는다
 - ⚠ 팩이 5판을 아는지는 셰이더 글의 `radOitPass == 5` 로 가린다 — 팩에서 이 꼴을 바꾸면 시스루 글이 다시 반투명에 덮인다
+- ⚠ 팩이 8판을 아는지는 `radOitPass == 8` 로 가린다 · 매크로 `RAD_OIT_ONE_PASS` 가 있으면 팩은 24(색 · 덮임) · 25(1 / 가까운 깊이 · 먼 깊이)를 읽는다
+- ⚠ 입자 프로그램의 출력을 여덟 장으로 늘리지 않는다 — NVIDIA 621.47 드라이버가 죽는다(그래서 8판은 11 · 13 을 빌려 쓴다 · 이유는 `RadOit.java` 끝 «입자 한 판»)
 - ⚠ `RadOit.route` 는 팩 셰이더 글에서 함수 호출 문자열을 찾는다 — 팩 함수 이름을 바꾸면 판 건너뛰기가 조용히 꺼진다(`ROUTE_UNKNOWN` = 건너뛰지 않음)

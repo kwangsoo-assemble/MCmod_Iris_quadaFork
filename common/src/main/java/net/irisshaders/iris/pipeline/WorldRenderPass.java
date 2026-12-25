@@ -145,7 +145,10 @@ public class WorldRenderPass extends ForwardingRenderPass {
 		}
 
 		int kind = shader.radBlendKind(this.pipeline.source());
-		return net.irisshaders.iris.RadOit.count(net.irisshaders.iris.RadOit.drawsNothing(shader.radOitRoute(), kind), kind);
+		boolean onePass = net.irisshaders.iris.RadOit.pass == net.irisshaders.iris.RadOit.ONE;
+		boolean skipped = shader.takesRadOne(this.pipeline.source(), kind) ? !onePass
+			: onePass || net.irisshaders.iris.RadOit.drawsNothing(shader.radOitRoute(), kind);
+		return net.irisshaders.iris.RadOit.count(skipped, kind);
 	}
 
 	@Override
