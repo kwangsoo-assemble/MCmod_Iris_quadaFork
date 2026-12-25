@@ -69,6 +69,7 @@ public class ExtendedShader implements AutoCloseable {
 	private final int radOitRoute;  // quadaFork — 팩이 OIT 조각을 고르는 길(RadOit.ROUTE_*)
 	private final boolean knowsRadOver;  // quadaFork — 팩이 5판(맨 위 한 장)을 아는가
 	private final boolean knowsRadOne;  // quadaFork — 팩이 8판(입자 한 판)을 아는가
+	private final boolean knowsRadRecipe;  // quadaFork — 팩이 재질 갈래를 아는가(RadRecipe)
 	private final java.util.IdentityHashMap<RenderPipeline, Integer> radBlendKinds = new java.util.IdentityHashMap<>();
 
 	public ExtendedShader(IrisRenderingPipeline parent, String name, Map<PatchShaderType, String> sources, ProgramDirectives directives,
@@ -93,6 +94,7 @@ public class ExtendedShader implements AutoCloseable {
 		this.radOitRoute = net.irisshaders.iris.RadOit.route(this.sources.values());
 		this.knowsRadOver = net.irisshaders.iris.RadOit.knowsOver(this.sources.values());
 		this.knowsRadOne = net.irisshaders.iris.RadOit.knowsOne(this.sources.values());
+		this.knowsRadRecipe = net.irisshaders.iris.RadRecipe.known(this.sources.values());
 		if (this.usesRadOitPass) {
 			net.irisshaders.iris.RadOit.addUser();
 			net.irisshaders.iris.Iris.logger.info("[RAD-OIT] two-pass program {}{}", name,
@@ -362,9 +364,19 @@ public class ExtendedShader implements AutoCloseable {
 	private GraphicsPipeline prepare(Variant variant, RenderPipeline vanilla, List<VertexFormat> formats, WorldRenderTargets.Phase phase,
 		GpuFormat depthFormat, boolean background) {
 		var inputs = this.inputSources(formats);
-		var prepared = net.irisshaders.iris.RadOit.isOne(vanilla)  // quadaFork — 8판 전용 셰이더
-			? this.prepareShader(variant, phase, net.irisshaders.iris.RadOit.oneSources(inputs), inputs.get(PatchShaderType.VERTEX) + "\n// 8")
-			: this.prepareShader(variant, phase, inputs);
+		// quadaFork — 8판 · 재질 갈래 전용 셰이더
+		var texts = inputs;
+		String key = inputs.get(PatchShaderType.VERTEX);
+		if (net.irisshaders.iris.RadOit.isOne(vanilla)) {
+			texts = net.irisshaders.iris.RadOit.oneSources(texts);
+			key += "\n// 8";
+		}
+		var recipe = this.knowsRadRecipe ? net.irisshaders.iris.RadRecipe.of(vanilla) : null;
+		if (recipe != null) {
+			texts = recipe.sources(texts);
+			key += "\n// " + recipe;
+		}
+		var prepared = this.prepareShader(variant, phase, texts, key);
 		var attributes = prepared.attributes(formats);
 		int fallbackBinding = WorldShaderTransformer.fallbackVertexBinding(formats);
 		boolean needsFallback = attributes.stream().anyMatch(attribute -> attribute.binding() == fallbackBinding);
