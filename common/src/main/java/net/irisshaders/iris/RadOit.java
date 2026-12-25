@@ -406,19 +406,21 @@ public final class RadOit {
 		return sources.stream().anyMatch(text -> text.contains("radOitPass == 8"));
 	}
 
-	// 이 그리기를 한 판으로 보내는가 — 깊이를 쓰는 것은 1판 깊이를 남이 읽으니 옛 길 · 가산은 원래 2판 한 번뿐이라 옛 길
-	public static boolean takesOne(boolean knows, int route, int kind, RenderPipeline pipeline) {
-		if (!oneOpen || !knows || route != ROUTE_VFX || kind != ALPHA && kind != PREMUL) {
+	// 8판에 갈 수 있는 파이프라인인가 — 깊이를 쓰는 것은 1판 깊이를 남이 읽으니 옛 길 · 가산은 원래 2판 한 번뿐이라 옛 길
+	public static boolean fitsOne(boolean knows, int route, int kind, RenderPipeline pipeline) {
+		if (!knows || route != ROUTE_VFX || kind != ALPHA && kind != PREMUL) {
 			return false;
 		}
 		var depth = pipeline.getDepthStencilState();
-		if (depth != null && depth.writeDepth()) {
+		return (depth == null || !depth.writeDepth()) && SORTED_MODS.contains(pipeline.getLocation().getNamespace());
+	}
+
+	// 이 그리기를 한 판으로 보내는가
+	public static boolean takesOne(boolean knows, int route, int kind, RenderPipeline pipeline) {
+		if (!oneOpen || !fitsOne(knows, route, kind, pipeline)) {
 			return false;
 		}
 		String owner = pipeline.getLocation().getNamespace();
-		if (!SORTED_MODS.contains(owner)) {
-			return false;
-		}
 		if (pass == 1 && oneOwner == null) {
 			oneOwner = owner;
 			oneSeen = true;
@@ -572,6 +574,7 @@ public final class RadOit {
 //   입자는 모드가 이미 먼 것부터 그리니 8판에서 미리곱 «덮기» 한 번이면 입자끼리의 앞뒤가 맞고, 다른 반투명과의 앞뒤는 팩이 맞춘다
 //   (입자 앞 유리 · 물은 7판이 남긴 앞 겹 · 입자 뒤 유리 · 물은 8판이 남긴 덮임과 깊이 범위).
 //   셰이더는 판 번호를 8 로 굳힌 사본을 쓴다 — 나머지 판의 코드가 사라져 Kila 연기 32 장이 21.5 → 16.6 ms(1080p).
+//   ⚠ 그 사본은 팩을 읽을 때 미리 짓는다(ExtendedShader.preparePipelines · fitsOne) — 첫 그리기 때 지으면 게임을 켠 뒤 첫 연기에서 화면이 약 2초 멈춘다(1.12.4.12 ~ 13 의 결함).
 //   가산(불씨 · 빛)은 8판에 넣지 않는다 — 모드가 늘 알파 묶음 뒤에 그려 연기 뒤 불씨가 연기 위로 나온다 · 2판에서는 입자 덮임 × 깊이로 가려진다.
 //   한 프레임에 한 모드만 — 앞뒤는 모드 안에서만 맞춰져 있어, 둘을 한 장에 덮으면 늦게 그리는 쪽의 먼 입자가 앞 모드의 가까운 입자 위로 나온다.
 //   먼저 그린 쪽이 8판을 쓰고 나머지는 옛 길로 가서 2판에서 앞뒤가 맞는다 · 혼자 나오면 그 모드가 8판을 쓴다.

@@ -8,7 +8,7 @@ The changes in this fork were written with an AI coding tool (Claude Code) and c
 
 | Item | Value |
 |---|---|
-| Version | `1.12.4.13+mc26.4.1` (upstream `1.12.4` + fork build 13) |
+| Version | `1.12.4.14+mc26.4.1` (upstream `1.12.4` + fork build 14) |
 | Target | Minecraft 26.4.1, Fabric, client only (NeoForge is not built) |
 | Build JDK | 25 |
 | Swapping in | Remove the upstream `iris-fabric-*.jar` and add this jar (same mod id `iris`, settings kept) |

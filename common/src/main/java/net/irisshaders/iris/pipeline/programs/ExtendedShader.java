@@ -312,8 +312,17 @@ public class ExtendedShader implements AutoCloseable {
 		if (this.closed) {
 			throw new IllegalStateException("world program is closed: " + this.name);
 		}
+		this.preparePipelines(pipeline, this.variants);
+		// quadaFork — 8판 전용 셰이더도 미리 짓는다(첫 연기에서 멈추지 않게)
+		var translucent = this.variants.get(WorldRenderTargets.Phase.TRANSLUCENT);
+		if (translucent != null && net.irisshaders.iris.RadOit.fitsOne(this.knowsRadOne, this.radOitRoute, this.radBlendKind(pipeline), pipeline)) {
+			this.preparePipelines(net.irisshaders.iris.RadOit.one(pipeline), Map.of(WorldRenderTargets.Phase.TRANSLUCENT, translucent));
+		}
+	}
+
+	private void preparePipelines(RenderPipeline pipeline, Map<WorldRenderTargets.Phase, Variant> variants) {
 		var formats = Collections.unmodifiableList(new ArrayList<>(IrisVertexFormats.getExtendedFormats(pipeline)));
-		this.variants.forEach((phase, variant) -> {
+		variants.forEach((phase, variant) -> {
 			var depth = this.parent.getWorldTargets().getFramebuffer(phase, this.name).getDepthView();
 			GpuFormat depthFormat = depth == null ? null : depth.texture().getFormat();
 			variant.pipelines.computeIfAbsent(new PipelineKey(pipeline, formats, depthFormat),
