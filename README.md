@@ -8,7 +8,7 @@ The changes in this fork were written with an AI coding tool (Claude Code) and c
 
 | Item | Value |
 |---|---|
-| Version | `1.12.4.14+mc26.4.1` (upstream `1.12.4` + fork build 14) |
+| Version | `1.12.4.16+mc26.4.1` (upstream `1.12.4` + fork build 16) |
 | Target | Minecraft 26.4.1, Fabric, client only (NeoForge is not built) |
 | Build JDK | 25 |
 | Swapping in | Remove the upstream `iris-fabric-*.jar` and add this jar (same mod id `iris`, settings kept) |
@@ -21,6 +21,8 @@ Downloads are on the [Releases](https://github.com/kwangsoo-assemble/MCmod_Iris_
 - Draws the translucent batch in several passes when a pack uses `radOitPass`.
 - Skips empty draws per pass, and logs per-pass timing, when the pack asks for it.
 - Draws stacked mod particles once instead of four times, when the pack supports it.
+- Loads shader packs faster on Vulkan, by leaving most shader optimization to the graphics driver.
+- Builds a smaller particle shader per material when a mod names the material in its pipeline.
 - Adds the blend name `RAD_MAX`.
 - Keeps the vanilla stencil test when it swaps in a pack program.
 - Lets another mod draw its own work inside each translucent pass.

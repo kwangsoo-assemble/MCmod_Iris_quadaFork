@@ -21,7 +21,8 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 | `gl/blending/BlendMode` · `BlendModeFunction` · `opengl/GlPipelineState` · `vulkan/VulkanGraphicsPipeline` | 블렌드 `RAD_MAX`(식 MAX · 계수 ONE ONE) · `KEEP`(그 버퍼에 쓰지 않음) |
 | `shaderpack/properties/ShaderProperties` · `PackDirectives` | 팩 키 `rad.oitSkip` · `rad.oitTiming` |
 | `uniforms/CommonUniforms` | 유니폼 `radOitPass` |
-| `RadRecipe.java`(새) · `pipeline/programs/ExtendedShader` | 재질 갈래 사본 — 파이프라인 정의 `SFX_RECIPE` · `SFX_RECIPE_MORE` 의 수를 팩 글의 `sfxRecipe` · `sfxRecipeMore` 자리에 굳힌 셰이더를 갈래마다 짓는다 · 미리 짓기는 모드가 `IrisApi.assignPipeline` 으로 알린 것을 원래 길이 짓는다 |
+| `RadRecipe.java`(새) · `pipeline/programs/ExtendedShader` · `vulkan/VulkanGraphicsPipeline` · `vulkan/VulkanGraphicsShader` | 재질 갈래 — 파이프라인 정의 `SFX_RECIPE` · `SFX_RECIPE_MORE` 의 수를 팩 글의 `sfxRecipe` · `sfxRecipeMore` 자리에 상수로 준다. Vulkan 은 특수화 상수(번호 90 · 91)라 글은 한 번만 변환하고 갈래마다 파이프라인만 뒤쪽 스레드에서 짓는다 · OpenGL 은 글에 수를 넣은 사본을 짓는다 · 입자가 아닌 프로그램은 «재질 없음»(1)으로 굳혀 재질 코드를 지운다 · 미리 짓기는 모드가 `IrisApi.assignPipeline` 으로 알린 것을 원래 길이 짓는다 |
+| `vulkan/VulkanShaderCompiler` | 셰이더 글 → SPIR-V 변환의 최적화를 끈다(맥은 모두 켬) — 드라이버가 스스로 최적화하고, 이 단계가 팩 읽는 시간의 95 % 다. 재질 갈래를 모르는 팩의 입자 조각 셰이더만 켠다: 글에 `RadRecipe.prepare` 가 붙인 `radTuned` 가 있으면 켠다(다 끄면 입자 그리기가 3 ~ 5 % 느리다) |
 | `RadStencil.java`(새) · `vulkan/VulkanGraphicsPipeline` · `vulkan/VulkanRenderPassCache` | 스텐실 — 팩 파이프라인이 바닐라 파이프라인의 스텐실을 따른다(패스 깊이에 스텐실 면이 있을 때만) · 그 패스는 스텐실을 남긴다 · 조각 라이브러리 열쇠에 스텐실 칸 |
 
 ## 계약 — 이름을 바꾸지 않는다
@@ -31,6 +32,6 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 - `RadStencil.supported()` — ShaderFX 가 반사로 찾는다(셰이더 켬 스텐실 포털 · 없으면 셰이더 끔 모습) · 클래스 · 함수 이름을 바꾸지 않는다
 - ⚠ 팩이 5판을 아는지는 셰이더 글의 `radOitPass == 5` 로 가린다 — 팩에서 이 꼴을 바꾸면 시스루 글이 다시 반투명에 덮인다
 - ⚠ 팩이 8판을 아는지는 `radOitPass == 8` 로 가린다 · 매크로 `RAD_OIT_ONE_PASS` 가 있으면 팩은 24(색 · 덮임) · 25(1 / 가까운 깊이 · 먼 깊이)를 읽는다
-- 재질 갈래 — 파이프라인 정의 `SFX_RECIPE` · `SFX_RECIPE_MORE`(0 보다 큰 정수) · 팩 선언 `uniform int sfxRecipe;` · `uniform int sfxRecipeMore;`(이 꼴 그대로 한 줄) — ShaderFX 새 판 · 팩 `material.glsl` 과 맞물린다(하네스 `projects/shader_fx/spec/12_팩_조각_부피.md` §3) · 선언이 없는 팩이면 아무 일도 없다
+- 재질 갈래 — 파이프라인 정의 `SFX_RECIPE` · `SFX_RECIPE_MORE`(정수 · 0 «모름» 도 적어 보낸다 · 정의가 없으면 1 «재질 없음») · 팩 선언 `uniform int sfxRecipe;` · `uniform int sfxRecipeMore;`(이 꼴 그대로 한 줄) — ShaderFX 새 판 · 팩 `material.glsl` 과 맞물린다(하네스 `projects/shader_fx/spec/12_팩_조각_부피.md` §3) · 선언이 없는 팩이면 아무 일도 없다
 - ⚠ 입자 프로그램의 출력을 여덟 장으로 늘리지 않는다 — NVIDIA 621.47 드라이버가 죽는다(그래서 8판은 11 · 13 을 빌려 쓴다 · 이유는 `RadOit.java` 끝 «입자 한 판»)
 - ⚠ `RadOit.route` 는 팩 셰이더 글에서 함수 호출 문자열을 찾는다 — 팩 함수 이름을 바꾸면 판 건너뛰기가 조용히 꺼진다(`ROUTE_UNKNOWN` = 건너뛰지 않음)

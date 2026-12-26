@@ -11,21 +11,30 @@ import java.nio.ByteBuffer;
 
 public class VulkanShaderCompiler implements AutoCloseable {
 	private long compiler = Shaderc.shaderc_compiler_initialize();
-	private long options;
+	private long options, tuned;  // quadaFork — 최적화를 끈 것 · 켠 것
+
+	// quadaFork — 드라이버가 스스로 최적화하는 곳(맥 말고)에서는 끈다 · 켜면 팩을 읽는 시간의 95 % 가 이 단계다 · TUNED 를 붙인 셰이더만 켠다(주석은 팩 글을 다시 짓는 쪽이 버린다)
+	public static final String TUNED = "\nconst int radTuned = 1;\n";
 
 	public VulkanShaderCompiler() {
-		this.options = Shaderc.shaderc_compile_options_initialize();
+		this.options = options(Util.getPlatform() == Util.OS.OSX ? Shaderc.shaderc_optimization_level_performance : Shaderc.shaderc_optimization_level_zero);
+		this.tuned = options(Shaderc.shaderc_optimization_level_performance);
+	}
 
-		Shaderc.shaderc_compile_options_set_target_env(this.options, Shaderc.shaderc_target_env_vulkan,
+	private static long options(int optimization) {
+		long options = Shaderc.shaderc_compile_options_initialize();
+
+		Shaderc.shaderc_compile_options_set_target_env(options, Shaderc.shaderc_target_env_vulkan,
 			Shaderc.shaderc_env_version_vulkan_1_2);
 		// Without debug info, optimization also strips SPIR-V names. MoltenVK would otherwise
 		// preserve pack identifiers that collide with Metal built-ins (e.g. length_squared).
 		// yes, this means we literally cannot have debug info on macOS right now.
 		if (Iris.getIrisConfig().areDebugOptionsEnabled() && Util.getPlatform() != Util.OS.OSX) {
-			Shaderc.shaderc_compile_options_set_generate_debug_info(this.options);
+			Shaderc.shaderc_compile_options_set_generate_debug_info(options);
 		}
-		Shaderc.shaderc_compile_options_set_optimization_level(this.options, Shaderc.shaderc_optimization_level_performance);
-		Shaderc.shaderc_compile_options_set_target_spirv(this.options, Shaderc.shaderc_spirv_version_1_5);
+		Shaderc.shaderc_compile_options_set_optimization_level(options, optimization);
+		Shaderc.shaderc_compile_options_set_target_spirv(options, Shaderc.shaderc_spirv_version_1_5);
+		return options;
 	}
 
 	public static int stageFlag(PatchShaderType stage) {
@@ -54,7 +63,7 @@ public class VulkanShaderCompiler implements AutoCloseable {
 		ByteBuffer entryBytes = MemoryUtil.memUTF8("main");
 
 		try {
-			result = Shaderc.shaderc_compile_into_spv(this.compiler, sourceBytes, kind, nameBytes, entryBytes, this.options);
+			result = Shaderc.shaderc_compile_into_spv(this.compiler, sourceBytes, kind, nameBytes, entryBytes, source.contains("radTuned") ? this.tuned : this.options);
 		} finally {
 			MemoryUtil.memFree(entryBytes);
 			MemoryUtil.memFree(nameBytes);
@@ -84,10 +93,14 @@ public class VulkanShaderCompiler implements AutoCloseable {
 			Shaderc.shaderc_compile_options_release(this.options);
 		}
 
+		if (this.tuned != 0) {
+			Shaderc.shaderc_compile_options_release(this.tuned);
+		}
+
 		if (this.compiler != 0) {
 			Shaderc.shaderc_compiler_release(this.compiler);
 		}
 
-		this.options = this.compiler = 0;
+		this.options = this.tuned = this.compiler = 0;
 	}
 }

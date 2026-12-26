@@ -105,7 +105,9 @@ public class VulkanGraphicsShader implements GraphicsShader {
 		var device = VulkanCommandBridge.getDevice().vkDevice();
 		var heap = this.pack.getSamplerHeap();
 		var library = this.library;
-		if (library != null) {
+		// quadaFork — 재질 갈래 사본은 뒤쪽 스레드에서 통째로 짓는다(앞줄에 서면 화면에 당장 필요한 셰이더가 기다린다)
+		boolean late = background && net.irisshaders.iris.RadRecipe.of(state.vanillaPipeline()) != null;
+		if (library != null && !late) {
 			library = this.cache.thenApply(library, compiled -> {
 				compiled.prepareFragment(formats, world);
 				return compiled;
@@ -115,8 +117,11 @@ public class VulkanGraphicsShader implements GraphicsShader {
 		var pipeline = library == null ? this.cache.compilePipeline(this.spirv,
 			spirv -> new VulkanGraphicsPipeline(device, heap, spirv, formats, state.vertexStride(), attributes,
 				state.blendModes(), this.shader.writtenAttachments(), world, this.bindings.drawLayout()), background) : this.cache.compilePipeline(library,
-			compiled -> new VulkanGraphicsPipeline(device, heap, compiled, formats, state.vertexStride(), attributes,
-				state.blendModes(), this.shader.writtenAttachments(), world, this.bindings.drawLayout()), background);
+			compiled -> {
+				if (late) compiled.prepareFragment(formats, world);
+				return new VulkanGraphicsPipeline(device, heap, compiled, formats, state.vertexStride(), attributes,
+					state.blendModes(), this.shader.writtenAttachments(), world, this.bindings.drawLayout());
+			}, background);
 		this.pipelines.add(pipeline);
 		if (background) {
 			pipeline.whenComplete((result, failure) -> {

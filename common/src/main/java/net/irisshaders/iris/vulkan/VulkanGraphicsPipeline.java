@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.RadRecipe;
 import net.irisshaders.iris.RadStencil;
 import net.irisshaders.iris.backend.PipelineState;
 import net.irisshaders.iris.gl.blending.BlendMode;
@@ -126,8 +127,10 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 			for (var entry : stages.entrySet()) {
 				long module = createModule(device, stack, entry.getValue());
 				modules.add(module);
-				shaderStages.get(stageIndex++).sType$Default().stage(VulkanShaderCompiler.stageFlag(entry.getKey())).module(module)
+				var stage = shaderStages.get(stageIndex++).sType$Default().stage(VulkanShaderCompiler.stageFlag(entry.getKey())).module(module)
 					.pName(stack.UTF8("main"));
+				var recipe = entry.getKey() == PatchShaderType.FRAGMENT ? recipe(world) : null;  // quadaFork — 재질 갈래
+				if (recipe != null) stage.pSpecializationInfo(recipe.specialization(stack));
 			}
 
 			var state = world == null ? null : world.pipeline();
@@ -283,7 +286,7 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 				var link = VkGraphicsPipelineCreateInfo.calloc(1, stack).sType$Default().renderPass(renderPass).layout(this.pipelineLayout)
 					.flags(EXTGraphicsPipelineLibrary.VK_PIPELINE_CREATE_LINK_TIME_OPTIMIZATION_BIT_EXT).pNext(
 						VkPipelineLibraryCreateInfoKHR.calloc(stack).sType$Default().pLibraries(
-							stack.longs(library.preRaster(raster, renderPass), library.fragment(depthStencil, renderPass),
+							stack.longs(library.preRaster(raster, renderPass), library.fragment(depthStencil, renderPass, recipe(world)),
 								this.stateLibrary)));
 				handle.put(0, 0);
 				result = VK10.vkCreateGraphicsPipelines(device, VulkanCommandBridge.pipelineCache(), link, null, handle);
@@ -299,6 +302,11 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 				VK10.vkDestroyShaderModule(device, module, null);
 			}
 		}
+	}
+
+	// quadaFork — 이 파이프라인의 재질 갈래 · 없으면 null
+	private static RadRecipe recipe(WorldState world) {
+		return world == null || world.pipeline() == null ? null : RadRecipe.of(world.pipeline());
 	}
 
 	private static VkPipelineDepthStencilStateCreateInfo depthStencil(MemoryStack stack, WorldState world, int depthFormat) {
@@ -451,21 +459,29 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 				.get(outputFormats, depthFormat);
 			try (var stack = MemoryStack.stackPush()) {
 				var state = depthStencil(stack, world, VK10.VK_FORMAT_UNDEFINED);
-				var key = DepthState.of(state, renderPass);
+				var recipe = recipe(world);
+				var key = DepthState.of(state, renderPass, recipe);
 				this.fragments.computeIfAbsent(key, unused -> this.compile(stack,
-					this.libraryInfo(stack, true, renderPass).pDepthStencilState(state).pMultisampleState(
+					this.libraryInfo(stack, recipe, renderPass).pDepthStencilState(state).pMultisampleState(
 						VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default()
 							.rasterizationSamples(VK10.VK_SAMPLE_COUNT_1_BIT)), this.fragmentSources, key));
 			}
 		}
 
-		private long fragment(VkPipelineDepthStencilStateCreateInfo state, long renderPass) {
-			var key = DepthState.of(state, renderPass);
+		private long fragment(VkPipelineDepthStencilStateCreateInfo state, long renderPass, RadRecipe recipe) {
+			var key = DepthState.of(state, renderPass, recipe);
 			var library = this.fragments.get(key);
 			if (library == null) {
 				throw new IllegalStateException("fragment library was not prepared: " + key);
 			}
 			return library.pipeline;
+		}
+
+		// quadaFork — 조각 단계에 재질 갈래의 상수를 준다
+		private VkGraphicsPipelineCreateInfo.Buffer libraryInfo(MemoryStack stack, RadRecipe recipe, long renderPass) {
+			var info = this.libraryInfo(stack, true, renderPass);
+			if (recipe != null) info.pStages().get(0).pSpecializationInfo(recipe.specialization(stack));
+			return info;
 		}
 
 		private VkGraphicsPipelineCreateInfo.Buffer libraryInfo(MemoryStack stack, boolean fragment, long renderPass) {
@@ -530,12 +546,12 @@ public class VulkanGraphicsPipeline implements AutoCloseable {
 		public record RasterState(int polygonMode, int cullMode, int frontFace, float biasConstant, float biasSlope, long renderPass) {
 		}
 
-		// quadaFork — 스텐실 칸(stencil · front · back) · 스텐실을 안 쓰면 셋 다 0 이라 옛 열쇠와 같은 몫
-		public record DepthState(boolean test, boolean write, int compare, long renderPass, boolean stencil, long front, long back) {
-			static DepthState of(VkPipelineDepthStencilStateCreateInfo state, long renderPass) {
+		// quadaFork — 스텐실 칸(stencil · front · back) · 스텐실을 안 쓰면 셋 다 0 이라 옛 열쇠와 같은 몫 · 재질 갈래(없으면 null)
+		public record DepthState(boolean test, boolean write, int compare, long renderPass, boolean stencil, long front, long back, RadRecipe recipe) {
+			static DepthState of(VkPipelineDepthStencilStateCreateInfo state, long renderPass, RadRecipe recipe) {
 				boolean stencil = state.stencilTestEnable();
 				return new DepthState(state.depthTestEnable(), state.depthWriteEnable(), state.depthCompareOp(), renderPass, stencil,
-					stencil ? pack(state.front()) : 0, stencil ? pack(state.back()) : 0);
+					stencil ? pack(state.front()) : 0, stencil ? pack(state.back()) : 0, recipe);
 			}
 
 			private static long pack(org.lwjgl.vulkan.VkStencilOpState face) {
