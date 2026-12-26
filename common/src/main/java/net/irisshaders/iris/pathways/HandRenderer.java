@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.RadOit;
 import net.irisshaders.iris.mixin.GameRendererAccessor;
 import net.irisshaders.iris.pipeline.WorldRenderingPhase;
 import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
@@ -153,7 +154,7 @@ public class HandRenderer {
 	}
 
 	private boolean iris$isAnyHandSolid(FirstPersonHandsAndItemsRenderState state) {
-		return !isHandTranslucent(state.mainHandItem) || !isHandTranslucent(state.offHandItem);
+		return RadOit.splitsHand() || !isHandTranslucent(state.mainHandItem) || !isHandTranslucent(state.offHandItem);
 	}
 
 	public void renderTranslucent(Matrix4fc modelMatrix, float tickDelta, Camera camera, CameraRenderState cameraState,

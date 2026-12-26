@@ -513,8 +513,8 @@ public final class RadOit {
 		}
 	}
 
-	// 손 반투명 — 1 · 2판(팩이 손 몫 버퍼에 따로 덮는다)
-	public static void handPasses(Runnable draw) {
+	// 손 — 불투명 패스는 1판 · 반투명 패스는 2판(팩이 손 몫 버퍼에 따로 덮는다)
+	public static void handPass(boolean solid, Runnable draw) {
 		if (!active()) {
 			draw.run();
 			return;
@@ -522,16 +522,19 @@ public final class RadOit {
 
 		try {
 			inHand = true;
-			if (timing) Timing.mark(6);
-			pass = 1;
+			if (timing && !solid) Timing.mark(6);
+			pass = solid ? 1 : 2;
 			draw.run();
-			pass = 2;
-			draw.run();
-			if (timing) Timing.mark(7);
+			if (timing && !solid) Timing.mark(7);
 		} finally {
 			pass = 0;
 			inHand = false;
 		}
+	}
+
+	// 손을 조각으로 가르는가 — 켜져 있으면 아이템 단위로 가르지 않고 두 패스에 다 보낸다
+	public static boolean splitsHand() {
+		return inHand;
 	}
 }
 
@@ -554,6 +557,9 @@ public final class RadOit {
 //   그래서 2판의 지형 반투명 호출을 남겨 두었다가 끝에 원래(깊이 쓰는) 파이프라인으로 한 번 더 부른다 · 셰이더가 radOitPass 3 에서 깊이 · 표지만 남긴다.
 // [감싸는 자리] 왜: executeClassicTransparency 안에 엔티티 · 지형 · 파티클 · 구름 · 날씨 · 월드 경계가 다 있다 — 통째로 감싸야 구름 · 날씨도 칸에 든다.
 //   손 반투명은 프레임그래프 뒤 따로(다른 투영으로) 그려져 세계 칸과 깊이 눈금이 맞지 않는다 → 1 · 2판만 · 팩이 손 몫 버퍼에 덮는다.
+// [손] 왜: 원래 Iris 는 든 아이템이 반투명 블록인가로 패스를 가른다 — 그 가름을 안 타는 것(Figura FirstPerson 파츠)은 두 패스에 다 그려져,
+//   불투명 패스에서 반투명 조각이 깊이를 쓰고 그 뒤 세계 반투명을 통째로 지웠다. 불투명 아이템 · 팔 스킨의 반투명 조각도 같다.
+//   조각이 판으로 갈리니 두 패스에 다 보내고, 1판(불투명 패스)은 OIT 아닌 조각 · 2판(반투명 패스)은 OIT 조각만 남긴다.
 //   설계: 하네스 projects/mc_repositories/design/OIT_반투명전체_26.4/plan.md 「개발 중 바뀐 것」
 // [구름] 왜: rad.3 의 구름 4 · 5판(깊이만 → 맨 앞 면만)은 없앴다 — 투과 곡선에서는 뒤 면이 앞 면 투과량만큼 흐려지고, 구름 깊이를 쓰면 구름 뒤 반투명이 다시 막힌다.
 // [판 건너뛰기] 왜: 판마다 묶음 통째를 다시 그려, 블렌드만으로 «이 판에서 조각을 하나도 안 남긴다» 가 정해지는 그리기도 정점 · 조각을 다 돈다(팩이 끝에서 버림).
@@ -580,7 +586,7 @@ public final class RadOit {
 //   먼저 그린 쪽이 8판을 쓰고 나머지는 옛 길로 가서 2판에서 앞뒤가 맞는다 · 혼자 나오면 그 모드가 8판을 쓴다.
 //   ⚠ 먼 것부터 그리는 모드만(SORTED_MODS) — 8판은 그린 차례대로 덮는다. QuadaParticles 는 카메라 거리로 정렬하지 않아 그늘진 먼 안개가 밝은 앞 안개 위로 나왔다(1.12.4.12 의 결함).
 //   그 모드가 정렬을 갖추면 addSortedMod 로 알린다 · 바닐라 반투명 파티클은 깊이를 써서 어차피 옛 길.
-//   ⚠ 손 판(handPasses)과 고리 안에서는 8판이 없다 — oneOpen 이 꺼져 있어야 한다(켜져 있으면 그 입자가 어느 판에도 안 그려진다).
+//   ⚠ 손 판(handPass)과 고리 안에서는 8판이 없다 — oneOpen 이 꺼져 있어야 한다(켜져 있으면 그 입자가 어느 판에도 안 그려진다).
 //   ⚠ 색 버퍼를 새로 붙이지 않는다 — 입자 셰이더가 여덟 장에 쓰면 NVIDIA 드라이버(621.47)가 뒤쪽 재최적화 중 죽는다
 //   (nvgpucomp64.dll · Kila 연기 32 장 · 다시 읽고 11 ~ 16초 · 8판을 안 돌려도 · 일곱 장은 멀쩡). 그래서 11 · 13 을 빌려 그리고 24 · 25 로 옮긴다.
 //   ⚠ 안 쓰는 버퍼는 BlendMode.KEEP 으로 쓰기를 끈다 — 32비트 실수 버퍼(12)에 섞는 것만으로 4 ms 넘게 든다.

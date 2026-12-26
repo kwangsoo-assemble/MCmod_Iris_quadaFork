@@ -2,6 +2,7 @@ package net.irisshaders.iris.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.RadOit;
 import net.irisshaders.iris.pathways.HandRenderer;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -26,7 +27,7 @@ public abstract class MixinItemInHandRenderer {
 	private void iris$skipTranslucentHands(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float partialTicks,
 		float xRot, InteractionHand hand, float attack, ItemStack itemStack, float inverseArmHeight, PoseStack poseStack,
 		SubmitNodeCollector submitNodeCollector, int lightCoords, CallbackInfo ci) {
-		if (Iris.isPackInUseQuick()) {
+		if (Iris.isPackInUseQuick() && !RadOit.splitsHand()) {
 			if (HandRenderer.getInstance().isRenderingSolid() == HandRenderer.getInstance().isHandTranslucent(itemStack)) {
 				ci.cancel();
 			}

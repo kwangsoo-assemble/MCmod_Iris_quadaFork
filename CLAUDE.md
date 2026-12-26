@@ -14,6 +14,8 @@ Iris 1.12.4(Minecraft 26.4 · 원작 가지 `26.4` `4f8a33f`)의 포크다. 셰�
 | 자리 | 무엇 |
 |---|---|
 | `RadOit.java`(새) | 판 상태(`pass` · 0 한 판 · 1 · 6 · 7 · 2 · 3 · 5 시스루 글 한 장 · 8 입자 한 판) · 8판 고르기(`takesOne` — 먼 것부터 그리는 모드만 `SORTED_MODS` · 한 프레임에 한 모드만)와 전용 셰이더 글(`oneSources` — 팩을 읽을 때 `ExtendedShader.preparePipelines` 가 미리 짓는다 · `fitsOne`) · 판 건너뛰기 판정(`route` · `drawsNothing`) · 재는 칸(`Timing` · 타임스탬프 질의) · 깊이 안 쓰는 파이프라인 사본 · 판 사이 고리(`addWorldPassHook` · 판 패스를 닫은 직후 · 버퍼 넘기기 앞) |
+| `mixin/vertices/MixinBufferBuilder` | Sodium 묶음 복사(`sodium$push`) 앞에서 덜 끝난 꼭짓점을 마무리하고 뒤에 표시를 남긴다 — 원작은 옛 이름 `push` 를 찾아 끼우지 못했고, 한 묶음에 두 길(`addVertex` · 묶음 복사)이 섞이면 꼭짓점 하나의 법선이 빈 채 남아 삼각형이 어두워졌다. ⚠ `require = 1` 이라 Sodium 이 이름을 또 바꾸면 게임이 켜질 때 멈춘다(말없이 깨지지 않게) |
+| `RadOit.handPass` · `splitsHand` · `mixin/MixinLevelRenderer` · `mixin/MixinItemInHandRenderer` · `pathways/HandRenderer` | 1인칭 손을 조각으로 가른다 — 불투명 손 패스는 1판(OIT 아닌 조각)만, 반투명 손 패스는 2판(OIT 조각)만. 원작은 든 아이템이 반투명 블록인가로만 갈라서 Figura `FirstPerson` 반투명 파츠가 불투명 패스에서 깊이를 써 뒤 반투명을 통째로 지웠다. `radOitPass` 를 아는 팩에서만 돈다(다른 팩은 원작 그대로) |
 | `mixin/MixinLevelRenderer` | 반투명 묶음을 판마다 다시 그림 · 손 반투명 1 · 2판 · 지형 반투명 3판 · 시스루 글 5판(`executeSeeThrough`) |
 | `pipeline/IrisRenderingPipeline` | 판 사이 버퍼 짝 넘기기 · 8판이 빌린 11 · 13 을 24 · 25 로 옮기기(`radMoveOitTarget`) · 1판 뒤 `depthtex1` 다시 복사 |
 | `pipeline/WorldRenderPass` · `backend/ForwardingRenderPass` | 그리기 건너뛰기(`skipDraw`) |

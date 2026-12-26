@@ -34,7 +34,8 @@ import java.util.Arrays;
 /**
  * Dynamically and transparently extends the vanilla vertex formats with additional data
  */
-@Mixin(BufferBuilder.class)
+// Above the default priority: iris$skipSodiumChange targets a method that Sodium's own mixin adds to this class.
+@Mixin(value = BufferBuilder.class, priority = 1010)
 public abstract class MixinBufferBuilder implements VertexConsumer, BlockSensitiveBufferBuilder {
 	@Unique
 	private static final int IRIS$UNKNOWN_OFFSET = -1;
@@ -166,14 +167,27 @@ public abstract class MixinBufferBuilder implements VertexConsumer, BlockSensiti
 		}
 	}
 
+	// Sodium's bulk copy moves vertexPointer without calling endLastVertex, so a vertex written through addVertex just
+	// before it has to be finished here. Otherwise the fourth vertex keeps a stale normal and the quads after it are grouped wrong.
+	@Dynamic("Added by Sodium. Named push before Sodium 0.9")
+	@Inject(method = {"sodium$push", "push"}, at = @At("HEAD"), remap = false, require = 1)
+	private void iris$finishBeforeSodiumPush(CallbackInfo ci) {
+		iris$finishLastVertex();
+	}
+
 	@Dynamic("Used to skip endLastVertex if the last push was made by Sodium")
-	@Inject(method = "push", at = @At("TAIL"), remap = false, require = 0)
+	@Inject(method = {"sodium$push", "push"}, at = @At("TAIL"), remap = false, require = 1)
 	private void iris$skipSodiumChange(CallbackInfo ci) {
 		skipEndVertexOnce = true;
 	}
 
 	@Inject(method = "endLastVertex", at = @At("HEAD"))
 	private void iris$beforeNext(CallbackInfo ci) {
+		iris$finishLastVertex();
+	}
+
+	@Unique
+	private void iris$finishLastVertex() {
 		if (this.vertices == 0 || !extending) {
 			return;
 		}

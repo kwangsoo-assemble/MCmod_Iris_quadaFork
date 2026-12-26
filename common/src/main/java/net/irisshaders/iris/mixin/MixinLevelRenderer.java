@@ -246,8 +246,8 @@ public abstract class MixinLevelRenderer {
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4fStack;popMatrix()Lorg/joml/Matrix4fStack;"))
 	private void iris$endLevelRender(GraphicsResourceAllocator resourceAllocator, boolean renderOutline, CameraRenderState cameraState,
 		GpuBufferSlice fogBuffer, boolean consistentDepthRequired, CallbackInfo ci) {
-		// quadaFork — 손 반투명은 1 · 2판
-		net.irisshaders.iris.RadOit.handPasses(() -> HandRenderer.getInstance().renderTranslucent(cameraState.viewRotationMatrix,
+		// quadaFork — 손 반투명 조각은 2판
+		net.irisshaders.iris.RadOit.handPass(false, () -> HandRenderer.getInstance().renderTranslucent(cameraState.viewRotationMatrix,
 			cameraState.cameraEntityPartialTicks, Minecraft.getInstance().gameRenderer.mainCamera(),
 			this.levelRenderState.cameraRenderState, Minecraft.getInstance().gameRenderer, this.pipeline));
 		Profiler.get().popPush("iris_final");
@@ -382,10 +382,11 @@ public abstract class MixinLevelRenderer {
 		renderPass.close();
 
 		pipeline.beginHand();
-		HandRenderer.getInstance()
+		// quadaFork — 손의 OIT 아닌 조각은 1판
+		net.irisshaders.iris.RadOit.handPass(true, () -> HandRenderer.getInstance()
 			.renderSolid(this.iris$modelMatrix, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true),
 				Minecraft.getInstance().gameRenderer.mainCamera(), this.levelRenderState.cameraRenderState,
-				Minecraft.getInstance().gameRenderer, this.pipeline);
+				Minecraft.getInstance().gameRenderer, this.pipeline));
 		Profiler.get().popPush("iris_pre_translucent");
 		pipeline.beginTranslucents();
 
