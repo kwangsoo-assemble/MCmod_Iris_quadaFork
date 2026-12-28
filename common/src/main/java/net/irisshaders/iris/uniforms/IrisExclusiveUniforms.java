@@ -294,9 +294,10 @@ public class IrisExclusiveUniforms {
 
 	public static class WorldInfoUniforms {
 		public static void addWorldInfoUniforms(UniformHolder uniforms) {
-			ClientLevel level = Minecraft.getInstance().level;
+			// ⚠ 월드는 부를 때마다 새로 읽는다 - 파이프라인은 차원마다 한 번 만들어 다음 서버에서도 쓰므로, 여기서 잡아 두면 나간 월드가 끝까지 남는다
 			// TODO: Use level.dimensionType() coordinates for 1.18!
 			uniforms.uniform1i(PER_FRAME, "bedrockLevel", () -> {
+				ClientLevel level = Minecraft.getInstance().level;
 				if (level != null) {
 					return level.dimensionType().minY();
 				} else {
@@ -304,6 +305,7 @@ public class IrisExclusiveUniforms {
 				}
 			});
 			uniforms.uniform1f(PER_FRAME, "cloudHeight", () -> {
+				ClientLevel level = Minecraft.getInstance().level;
 				if (level != null) {
 					return Minecraft.getInstance().gameRenderer.mainCamera().attributeProbe().getValue(EnvironmentAttributes.CLOUD_HEIGHT,
 						Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
@@ -313,6 +315,7 @@ public class IrisExclusiveUniforms {
 			});
 
 			uniforms.uniform1i(PER_FRAME, "heightLimit", () -> {
+				ClientLevel level = Minecraft.getInstance().level;
 				if (level != null) {
 					return level.dimensionType().height();
 				} else {
@@ -320,6 +323,7 @@ public class IrisExclusiveUniforms {
 				}
 			});
 			uniforms.uniform1i(PER_FRAME, "logicalHeightLimit", () -> {
+				ClientLevel level = Minecraft.getInstance().level;
 				if (level != null) {
 					return level.dimensionType().logicalHeight();
 				} else {
@@ -327,6 +331,7 @@ public class IrisExclusiveUniforms {
 				}
 			});
 			uniforms.uniform1b(PER_FRAME, "hasCeiling", () -> {
+				ClientLevel level = Minecraft.getInstance().level;
 				if (level != null) {
 					return level.dimensionType().hasCeiling();
 				} else {
@@ -334,6 +339,7 @@ public class IrisExclusiveUniforms {
 				}
 			});
 			uniforms.uniform1b(PER_FRAME, "hasSkylight", () -> {
+				ClientLevel level = Minecraft.getInstance().level;
 				if (level != null) {
 					return level.dimensionType().hasSkyLight();
 				} else {
@@ -341,6 +347,7 @@ public class IrisExclusiveUniforms {
 				}
 			});
 			uniforms.uniform1f(PER_FRAME, "ambientLight", () -> {
+				ClientLevel level = Minecraft.getInstance().level;
 				if (level != null) {
 					return level.dimensionType().ambientLight();
 				} else {
