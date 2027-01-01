@@ -74,11 +74,13 @@ public class StandardMacros {
 		define(standardDefines, "RAD_OIT_OVER_LAYER");  // quadaFork — 시스루 글을 colortex13 한 장에 모은다(RadOit 5판)
 		define(standardDefines, "RAD_OIT_ONE_PASS");  // quadaFork — 입자를 한 번만 그리는 8판이 있다(RadOit)
 		define(standardDefines, "IRIS_TAG_SUPPORT", "2");
+		define(standardDefines, "IRIS_PARTICLE_PROPERTIES_SUPPORT");
 
 
 		if (IrisPlatformHelpers.getInstance().isModLoaded("distanthorizons") && DHCompat.hasRenderingEnabled()) {
 			define(standardDefines, "DISTANT_HORIZONS");
 			define(standardDefines, "DISTANT_HORIZONS_TEXTURES");
+			define(standardDefines, "DISTANT_HORIZONS_EXTENDED_DATA");
 		}
 
 		if (IrisPlatformHelpers.getInstance().isModLoaded("continuity")) {
@@ -109,6 +111,10 @@ public class StandardMacros {
 		define(standardDefines, "DH_BLOCK_GRASS", String.valueOf(13));
 		define(standardDefines, "DH_BLOCK_AIR", String.valueOf(14));
 		define(standardDefines, "DH_BLOCK_ILLUMINATED", String.valueOf(15));
+
+		define(standardDefines, "DH_RENDER_PASS_OPAQUE", String.valueOf(0));
+		define(standardDefines, "DH_RENDER_PASS_OPAQUE_WITHOUT_SSAO", String.valueOf(1));
+		define(standardDefines, "DH_RENDER_PASS_TRANSPARENT", String.valueOf(2));
 
 		define(standardDefines, "MC_NORMAL_MAP");
 		define(standardDefines, "MC_SPECULAR_MAP");

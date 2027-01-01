@@ -31,7 +31,10 @@ public class IrisVertexFormats {
 	public static final VertexFormat ENTITY;
 	public static final VertexFormat ENTITY_GLINT_SPECIAL;
 	public static final VertexFormat GLYPH;
+	public static final VertexFormat PARTICLE;
 	public static final VertexFormat CLOUDS;
+	// quadaFork — 팩에 particle.properties 가 있을 때만 입자 정점을 늘린다. 없는 팩에서 늘리면 PARTICLE 을 바로 쓰는 모드(ShaderFX)의 빠른 길과 포털 창이 꺼진다
+	private static boolean particleIds = false;
 	private static final Map<VertexFormat, Object2IntMap<String>> OFFSET_CACHE = new ConcurrentHashMap<>();
 
 	static {
@@ -58,6 +61,12 @@ public class IrisVertexFormats {
 		}
 		ENTITY_GLINT_SPECIAL = specialGlint.addAttribute("UV3", GpuFormat.RG32_FLOAT).build();
 
+		var particle = VertexFormat.builder(0);
+		for (VertexFormatElement element : DefaultVertexFormat.PARTICLE.getElements()) {
+			particle.addAttribute(element.name(), element.format());
+		}
+		PARTICLE = particle.addAttribute(ENTITY_ATTRIBUTE, GpuFormat.RG16_UINT).build();
+
 		GLYPH = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).addAttribute("UV0", GpuFormat.RG32_FLOAT)
 			.addAttribute("UV2", GpuFormat.RG16_SINT).addAttribute("Color", GpuFormat.RGBA8_UNORM)
 			.addAttribute("Normal", GpuFormat.RGBA8_SNORM).addAttribute(ENTITY_ID_ATTRIBUTE, GpuFormat.RGBA16_UINT)
@@ -65,6 +74,18 @@ public class IrisVertexFormats {
 
 		CLOUDS = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).addAttribute("Color", GpuFormat.RGBA8_UNORM)
 			.addAttribute("Normal", GpuFormat.RGBA8_SNORM).build();
+	}
+
+	public static void useParticleIds(boolean use) {
+		particleIds = use;
+	}
+
+	public static boolean usesParticleIds() {
+		return particleIds;
+	}
+
+	public static VertexFormat particle() {
+		return particleIds ? PARTICLE : DefaultVertexFormat.PARTICLE;
 	}
 
 	public static VertexFormat extend(RenderPipeline pipeline, VertexFormat format) {
@@ -75,6 +96,8 @@ public class IrisVertexFormats {
 		} else if (Objects.equals(format, DefaultVertexFormat.POSITION_TEX_COLOR) && pipeline.equals(RenderPipelines.text(
 			new RenderPipelines.TextParameters(TextRenderPipelineVariant.WORLD_SEE_THROUGH, null)))) {
 			return GLYPH;
+		} else if (Objects.equals(format, DefaultVertexFormat.PARTICLE)) {
+			return particle();
 		} else if (Objects.equals(format, DefaultVertexFormat.ENTITY)) {
 			return ENTITY;
 		} else if (Objects.equals(format, DefaultVertexFormat.ENTITY_GLINT_SPECIAL)) {

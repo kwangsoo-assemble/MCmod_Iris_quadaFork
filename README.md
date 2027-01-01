@@ -1,6 +1,6 @@
 # MCmod_Iris_quadaFork
 
-A fork of [Iris](https://github.com/IrisShaders/Iris) (IrisShaders), on top of Iris `1.12.4` for Minecraft 26.4.1.
+A fork of [Iris](https://github.com/IrisShaders/Iris) (IrisShaders), on top of Iris `1.12.6` for Minecraft 26.4.1.
 It splits translucent drawing into several passes, so a shader pack can blend translucency order-independently (OIT).
 The changes in this fork were written with an AI coding tool (Claude Code) and checked in real use by the maintainer.
 
@@ -8,7 +8,7 @@ The changes in this fork were written with an AI coding tool (Claude Code) and c
 
 | Item | Value |
 |---|---|
-| Version | `1.12.4.17+mc26.4.1` (upstream `1.12.4` + fork build 17) |
+| Version | `1.12.6.1+mc26.4.1` (upstream `1.12.6` + fork build 1) |
 | Target | Minecraft 26.4.1, Fabric, client only (NeoForge is not built) |
 | Build JDK | 25 |
 | Swapping in | Remove the upstream `iris-fabric-*.jar` and add this jar (same mod id `iris`, settings kept) |
@@ -26,6 +26,7 @@ Downloads are on the [Releases](https://github.com/kwangsoo-assemble/MCmod_Iris_
 - Adds the blend name `RAD_MAX`.
 - Keeps the vanilla stencil test when it swaps in a pack program.
 - Lets another mod draw its own work inside each translucent pass.
+- Widens particle vertices for upstream's particle IDs only when the pack has `particle.properties`.
 
 ## More
 

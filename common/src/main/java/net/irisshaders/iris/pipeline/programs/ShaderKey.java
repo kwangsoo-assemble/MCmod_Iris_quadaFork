@@ -77,6 +77,8 @@ public enum ShaderKey {
 		Patch.VANILLA),
 	ENTITIES_EYES_TRANS(ProgramId.SpiderEyes, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.ENTITY, FogMode.PER_VERTEX,
 		LightingModel.FULLBRIGHT, Patch.VANILLA),
+	ENERGY_SWIRL(ProgramId.EnergySwirl, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.ENTITY, FogMode.PER_VERTEX, LightingModel.FULLBRIGHT,
+		Patch.VANILLA),
 	HAND_CUTOUT(ProgramId.Hand, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.ENTITY, FogMode.PER_VERTEX, LightingModel.LIGHTMAP,
 		Patch.VANILLA),
 	HAND_CUTOUT_GLINT(ProgramId.Hand, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.ENTITY, FogMode.PER_VERTEX, LightingModel.LIGHTMAP,
@@ -117,11 +119,11 @@ public enum ShaderKey {
 		Patch.VANILLA),
 	TEXT_BG(ProgramId.EntitiesTrans, AlphaTests.ONE_TENTH_ALPHA, DefaultVertexFormat.POSITION_COLOR_LIGHTMAP, FogMode.PER_VERTEX,
 		LightingModel.LIGHTMAP, Patch.VANILLA),
-	PARTICLES(ProgramId.Particles, AlphaTests.ONE_TENTH_ALPHA, DefaultVertexFormat.PARTICLE, FogMode.PER_VERTEX, LightingModel.LIGHTMAP,
+	PARTICLES(ProgramId.Particles, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.PARTICLE, FogMode.PER_VERTEX, LightingModel.LIGHTMAP,
 		Patch.VANILLA),
-	PARTICLES_TRANS(ProgramId.ParticlesTrans, AlphaTests.ONE_TENTH_ALPHA, DefaultVertexFormat.PARTICLE, FogMode.PER_VERTEX,
+	PARTICLES_TRANS(ProgramId.ParticlesTrans, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.PARTICLE, FogMode.PER_VERTEX,
 		LightingModel.LIGHTMAP, Patch.VANILLA),
-	WEATHER(ProgramId.Weather, AlphaTests.ONE_TENTH_ALPHA, DefaultVertexFormat.PARTICLE, FogMode.PER_VERTEX, LightingModel.LIGHTMAP,
+	WEATHER(ProgramId.Weather, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.PARTICLE, FogMode.PER_VERTEX, LightingModel.LIGHTMAP,
 		Patch.VANILLA),
 	CRUMBLING(ProgramId.DamagedBlock, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.TERRAIN, FogMode.OFF, LightingModel.FULLBRIGHT,
 		Patch.VANILLA),
@@ -166,9 +168,11 @@ public enum ShaderKey {
 		Patch.VANILLA),
 	SHADOW_ENTITIES_CUTOUT(ProgramId.ShadowEntities, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.ENTITY, FogMode.OFF,
 		LightingModel.LIGHTMAP, Patch.VANILLA),
+	SHADOW_ENERGY_SWIRL(ProgramId.ShadowEnergySwirl, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.ENTITY, FogMode.OFF,
+		LightingModel.FULLBRIGHT, Patch.VANILLA),
 	SHADOW_BLOCK(ProgramId.ShadowBlock, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.ENTITY, FogMode.OFF, LightingModel.LIGHTMAP,
 		Patch.VANILLA),
-	SHADOW_BEACON_BEAM(ProgramId.ShadowEntities, AlphaTests.OFF, DefaultVertexFormat.BLOCK, FogMode.OFF, LightingModel.FULLBRIGHT,
+	SHADOW_BEACON(ProgramId.ShadowBeaconBeam, AlphaTests.OFF, DefaultVertexFormat.BLOCK, FogMode.OFF, LightingModel.FULLBRIGHT,
 		Patch.VANILLA),
 	SHADOW_BASIC(ProgramId.Shadow, AlphaTests.OFF, DefaultVertexFormat.POSITION, FogMode.OFF, LightingModel.LIGHTMAP, Patch.VANILLA),
 	SHADOW_BASIC_COLOR(ProgramId.Shadow, AlphaTests.NON_ZERO_ALPHA, DefaultVertexFormat.POSITION_COLOR, FogMode.OFF, LightingModel.LIGHTMAP,
@@ -185,7 +189,7 @@ public enum ShaderKey {
 		Patch.VANILLA),
 	SHADOW_LIGHTNING(ProgramId.ShadowLightning, AlphaTests.OFF, DefaultVertexFormat.POSITION_COLOR, FogMode.OFF, LightingModel.FULLBRIGHT,
 		Patch.VANILLA),
-	SHADOW_PARTICLES(ProgramId.Shadow, AlphaTests.ONE_TENTH_ALPHA, DefaultVertexFormat.PARTICLE, FogMode.OFF, LightingModel.LIGHTMAP,
+	SHADOW_PARTICLES(ProgramId.Shadow, AlphaTests.ONE_TENTH_ALPHA, IrisVertexFormats.PARTICLE, FogMode.OFF, LightingModel.LIGHTMAP,
 		Patch.VANILLA),
 	SHADOW_TEXT(ProgramId.ShadowEntities, AlphaTests.NON_ZERO_ALPHA, IrisVertexFormats.GLYPH, FogMode.OFF, LightingModel.LIGHTMAP,
 		Patch.VANILLA),
@@ -228,7 +232,7 @@ public enum ShaderKey {
 		if (hasAlphaTest) {
 			for (ShaderKey key : ShaderKey.values()) {
 				if (key.patch != Patch.SODIUM && programId == key.getProgram() && pipeline.getVertexFormatBinding(
-					0) == key.vertexFormat && key.alphaTest.reference() > 0.01f && key.alphaTest.function() != AlphaTestFunction.NEVER) {
+					0) == key.getVertexFormat() && key.alphaTest.reference() > 0.01f && key.alphaTest.function() != AlphaTestFunction.NEVER) {
 					Iris.logger.warn("Found perfect program match for " + pipeline.getLocation() + ": " + key);
 					return key;
 				}
@@ -236,7 +240,7 @@ public enum ShaderKey {
 		}
 
 		for (ShaderKey key : ShaderKey.values()) {
-			if (key.patch != Patch.SODIUM && programId == key.getProgram() && pipeline.getVertexFormatBinding(0) == key.vertexFormat) {
+			if (key.patch != Patch.SODIUM && programId == key.getProgram() && pipeline.getVertexFormatBinding(0) == key.getVertexFormat()) {
 				Iris.logger.warn("Found okay program match for " + pipeline.getLocation() + ": " + key);
 				return key;
 			}
@@ -271,7 +275,7 @@ public enum ShaderKey {
 	}
 
 	public VertexFormat getVertexFormat() {
-		return vertexFormat;
+		return vertexFormat == IrisVertexFormats.PARTICLE ? IrisVertexFormats.particle() : vertexFormat;
 	}
 
 	public FogMode getFogMode() {
@@ -287,7 +291,7 @@ public enum ShaderKey {
 	}
 
 	public boolean isShadow() {
-		return this.getProgram() == ProgramId.Shadow || this.getProgram() == ProgramId.ShadowCutout || this.getProgram() == ProgramId.ShadowWater || this.getProgram() == ProgramId.ShadowSolid || this.getProgram() == ProgramId.ShadowEntities || this.getProgram() == ProgramId.ShadowLightning || this.getProgram() == ProgramId.ShadowBlock;
+		return this.getProgram() == ProgramId.Shadow || this.getProgram() == ProgramId.ShadowCutout || this.getProgram() == ProgramId.ShadowWater || this.getProgram() == ProgramId.ShadowSolid || this.getProgram() == ProgramId.ShadowEntities || this.getProgram() == ProgramId.ShadowLightning || this.getProgram() == ProgramId.ShadowBlock || this.getProgram() == ProgramId.ShadowBeaconBeam || this.getProgram() == ProgramId.ShadowEnergySwirl;
 	}
 
 	public List<WorldRenderTargets.Phase> getRenderPhases() {
